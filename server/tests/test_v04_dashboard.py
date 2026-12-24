@@ -50,6 +50,9 @@ class TestProjectsOverview:
     def test_overview_aggregates_per_project(self, client):
         p = make_project(client)
         pid = p["id"]
+        ws = Path(p["project_path"])
+        (ws / "docs").mkdir(exist_ok=True)
+        (ws / "docs" / "req.md").write_text("# 需求\n", encoding="utf-8")
         t = client.post("/api/v1/tasks", json={
             "project_id": pid, "name": "开发任务", "task_type": "development",
         }).json()

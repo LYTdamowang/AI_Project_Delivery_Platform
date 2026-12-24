@@ -94,12 +94,21 @@ workspaces/
 
 ---
 
-## 6.1 工作区自动同步
+## 6.1 工作区自动同步（双向）
 
-`workspaces/` 下所有可见目录（除点开头的隐藏目录外）都自动登记为项目：
-平台在首页加载（`GET /projects/overview`）与服务启动时扫描 `workspaces/`，
-把未登记的目录自动创建 Project 记录（`workspace_sync.sync_workspaces`，幂等）。
-点开头的隐藏目录（如 `workspaces/.worktrees`）属于平台内部目录，不登记为项目。
+`workspaces/` 是受管项目工作区的根目录。平台在首页加载（`GET /projects/overview`）
+与服务启动时执行 `workspace_sync.sync_workspaces`（幂等）：
+
+1. **新增**：`workspaces/` 下所有可见目录（除点开头的隐藏目录，如 `.worktrees`）自动登记为项目
+2. **删除**：数据库中的项目若其工作区目录已不存在，自动移除该项目及其关联数据
+   （tasks / agent_runs / events / artifacts / components）
+3. **产物**：扫描项目工作区内约定目录，自动登记未登记的产物；已登记产物的文件被删则移除记录
+   - 目录 → 类型映射：`docs/requirements`→requirements、`docs/architecture`→architecture、
+     `docs/design`→design、`docs/testing`→test_report、`docs/delivery`→delivery、
+     `artifacts/demo`→demo、`artifacts/reports`→test_report、
+     `artifacts/screenshots/{prototype,development,testing}` → design / test_report
+   - Markdown 文档名取首个一级标题；其他文件取文件名
+   - 所以复制整个工作区文件夹后，新项目会自动带上文件里的产物
 
 ---
 

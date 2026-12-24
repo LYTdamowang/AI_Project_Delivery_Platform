@@ -221,3 +221,15 @@ V0.4-03 ✅、V0.4-04 ✅ 完成。**V0.4 全部完成。**
   - 前端不显示手动导入入口（自动同步覆盖）
 - 测试：`tests/test_v04_workspaces.py` 7 用例（任意目录登记 / 跳过隐藏目录 / 幂等 / 手动导入与路径穿越校验）
 - 全量 148/148 通过
+
+### 追加：双向同步（2026-12-24，用户反馈）
+
+用户反馈：① 手动删除工作区文件夹后前端还在；② 复制的工作区副本里没有产物。
+
+- `workspace_sync.py` 升级为双向同步：
+  - 工作区目录不存在的项目 → 自动移除（含 tasks / agent_runs / events / artifacts / components）
+  - 扫描约定目录（docs/requirements、docs/architecture、docs/design、docs/testing、docs/delivery、
+    artifacts/demo、artifacts/reports、artifacts/screenshots/*）自动登记产物（Markdown 取首个 H1 作名称）
+  - 已登记产物文件被删 → 移除产物记录
+- 测试：新增 4 个双向同步用例（共 11 个）；`test_overview_aggregates_per_project` 补建真实文件
+- 全量 152/152 通过

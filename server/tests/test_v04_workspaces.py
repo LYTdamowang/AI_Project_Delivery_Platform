@@ -8,6 +8,19 @@ V0.4 工作区扫描与导入测试
 from pathlib import Path
 
 
+def _force_rmtree(path) -> None:
+    """Windows 下 .git 只读文件会让 shutil.rmtree 报 PermissionError，先改权限再删"""
+    import os
+    import shutil
+    import stat
+
+    def _handle(func, p, exc):
+        os.chmod(p, stat.S_IWRITE)
+        func(p)
+
+    shutil.rmtree(path, onexc=_handle)
+
+
 def make_project(client, **kwargs) -> dict:
     payload = {"name": "基准项目", "priority": "normal", **kwargs}
     r = client.post("/api/v1/projects", json=payload)
@@ -104,3 +117,69 @@ class TestWorkspaceAutoSync:
         client.get("/api/v1/projects/overview")
         names = [x["name"] for x in client.get("/api/v1/projects").json()]
         assert names.count("99_manual") == 1
+
+
+class TestWorkspaceSyncBidirectional:
+    """双向同步：删除文件夹→移除项目；复制文件夹→产物自动登记；删文件→产物记录移除"""
+
+    def test_sync_removes_project_when_folder_deleted(self, client):
+        p = make_project(client)
+        _force_rmtree(p["project_path"])
+
+        r = client.get("/api/v1/projects/overview")
+        assert r.status_code == 200
+        ids = [x["id"] for x in client.get("/api/v1/projects").json()]
+        assert p["id"] not in ids
+
+    def test_sync_artifacts_from_copied_workspace(self, client):
+        import shutil
+
+        p = make_project(client)
+        ws = Path(p["project_path"])
+        (ws / "docs" / "requirements").mkdir(parents=True)
+        (ws / "docs" / "requirements" / "requirement-spec.md").write_text(
+            "# 需求规格说明书\n\n内容\n", encoding="utf-8"
+        )
+        (ws / "artifacts" / "demo").mkdir(parents=True)
+        (ws / "artifacts" / "demo" / "index.html").write_text("<html></html>", encoding="utf-8")
+
+        # 模拟用户手动复制整个工作区文件夹
+        shutil.copytree(ws, ws.parent / "copy_of_project")
+
+        client.get("/api/v1/projects/overview")
+        projects = client.get("/api/v1/projects").json()
+        copied = next(x for x in projects if x["name"] == "copy_of_project")
+
+        arts = client.get(f"/api/v1/artifacts?project_id={copied['id']}").json()
+        names = {a["document_name"] for a in arts}
+        types = {a["document_type"] for a in arts}
+        assert "需求规格说明书" in names
+        assert "index" in names
+        assert {"requirements", "demo"} <= types
+
+    def test_sync_removes_artifact_when_file_deleted(self, client):
+        p = make_project(client)
+        ws = Path(p["project_path"])
+        (ws / "docs" / "requirements").mkdir(parents=True)
+        f = ws / "docs" / "requirements" / "req.md"
+        f.write_text("# 需求\n", encoding="utf-8")
+
+        client.get("/api/v1/projects/overview")
+        arts = client.get(f"/api/v1/artifacts?project_id={p['id']}").json()
+        assert len(arts) == 1
+
+        f.unlink()
+        client.get("/api/v1/projects/overview")
+        arts = client.get(f"/api/v1/artifacts?project_id={p['id']}").json()
+        assert arts == []
+
+    def test_sync_artifacts_idempotent(self, client):
+        p = make_project(client)
+        ws = Path(p["project_path"])
+        (ws / "docs" / "requirements").mkdir(parents=True)
+        (ws / "docs" / "requirements" / "req.md").write_text("# 需求\n", encoding="utf-8")
+
+        client.get("/api/v1/projects/overview")
+        client.get("/api/v1/projects/overview")
+        arts = client.get(f"/api/v1/artifacts?project_id={p['id']}").json()
+        assert len(arts) == 1
