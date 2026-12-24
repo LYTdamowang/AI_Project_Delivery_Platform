@@ -30,12 +30,15 @@ class PageResponseModel(BaseModel):
 # ==================== 项目相关模型 ====================
 
 class ProjectStatus(str, Enum):
-    """项目状态枚举"""
+    """项目状态枚举（对应 FR-02 阶段状态机）"""
     INITIALIZING = "initializing"
     REQUIREMENT_ANALYSIS = "requirement_analysis"
+    REQUIREMENT_REVIEW = "requirement_review"   # GAP-02：需求评审门禁
     DESIGN = "design"
+    DESIGN_REVIEW = "design_review"             # GAP-02：设计评审门禁
     PROTOTYPING = "prototyping"
     DEVELOPING = "developing"
+    FIXING = "fixing"                           # GAP-02：缺陷修复中
     TESTING = "testing"
     DELIVERING = "delivering"
     COMPLETED = "completed"

@@ -12,6 +12,31 @@ from schemas import TaskCreate, TaskResponse
 router = APIRouter()
 
 
+def _has_cycle(new_task_id: int, depends_on: list[int], db: Session) -> bool:
+    """DFS 环检测：判断将 depends_on 加入 new_task_id 后是否形成环。
+
+    思路：从每个直接依赖出发，沿 depends_on 链向上搜索；
+    若能从某个依赖抵达 new_task_id，说明存在环。
+    new_task_id 此时尚未落库，直接用 ID 作为目标节点。
+    """
+    target = new_task_id
+    visited: set[int] = set()
+
+    def dfs(node_id: int) -> bool:
+        if node_id == target:
+            return True
+        if node_id in visited:
+            return False
+        visited.add(node_id)
+        task = db.get(Task, node_id)
+        if task is None or not task.depends_on:
+            return False
+        return any(dfs(dep) for dep in task.depends_on)
+
+    return any(dfs(dep) for dep in depends_on)
+
+
+
 @router.get("", response_model=list[TaskResponse])
 def list_tasks(project_id: int | None = None, db: Session = Depends(get_db)):
     """按项目过滤任务；不传 project_id 时返回全部"""
@@ -23,13 +48,26 @@ def list_tasks(project_id: int | None = None, db: Session = Depends(get_db)):
 
 @router.post("", response_model=TaskResponse, status_code=201)
 def create_task(payload: TaskCreate, db: Session = Depends(get_db)):
+    deps = list(payload.depends_on or [])
+
+    # GAP-03：依赖 ID 存在性校验 + DAG 环检测
+    for dep_id in deps:
+        if db.get(Task, dep_id) is None:
+            raise HTTPException(status_code=422, detail=f"依赖任务 {dep_id} 不存在")
+
+    # 新任务尚未落库，用一个临时占位 ID（取当前最大 ID + 1）做环检测
+    max_id_row = db.query(Task.id).order_by(Task.id.desc()).first()
+    tentative_id = (max_id_row[0] + 1) if max_id_row else 1
+    if deps and _has_cycle(tentative_id, deps, db):
+        raise HTTPException(status_code=422, detail="DAG_CYCLE_DETECTED：depends_on 形成环")
+
     task = Task(
         project_id=payload.project_id,
         name=payload.name,
         description=payload.description,
         task_type=payload.task_type.value,
         priority=payload.priority,
-        depends_on=list(payload.depends_on or []),
+        depends_on=deps,
         config=dict(payload.config or {}),
     )
     db.add(task)

@@ -13,7 +13,8 @@
 | 5 | 事件模型设计 | `event-model.md` | 事件类型注册表（含 FR-11 新增的 repo.*/pr.*）、事件信封结构、脱敏规则、回放查询语义（AC-09-1）、EventBus 到 WebSocket/SSE 的演进路径 | FR-09 |
 | 6 | API 设计 | `api-design.md` | 现有 V0.1 路由清单 + V0.2~V0.5 规划路由、请求/响应规范、错误码约定、分页与过滤约定 | FR-01~11 |
 | 7 | 架构决策记录 | `adr/` 目录 | ADR-001 SQLite 选型；ADR-002 AgentExecutor 抽象（含 TBD-04 核实状态标注）；ADR-003 ChatGPT Plus 账号驱动与额度调度；ADR-004 GitHub 为代码权威源；ADR-005 自研轻量状态机而非引入工作流引擎 | FR-03/11 等 |
-| 8 | 阶段报告 | `stage-report.md` | 本阶段执行内容、产物清单、遗留问题 | — |
+| 8 | 受管项目工作区结构设计 | `workspace-structure.md` | 最小固定骨架、动态结构决策、AGENTS.md 三节结构、公司资料注入点（OPEN-01/02） | FR-01/08 |
+| 9 | 阶段报告 | `stage-report.md` | 本阶段执行内容、产物清单、遗留问题 | — |
 
 ## 写作约束
 
