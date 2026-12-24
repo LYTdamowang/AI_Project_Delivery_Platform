@@ -38,8 +38,8 @@
 | V0.3-01 | 执行环境检测（LocalEnvironmentVerifier + /environment/check） | FR-06 | ☑ |
 | V0.3-02 | 质量执行器（SubprocessQualityRunner：build/test/lint 执行 + 计数解析 + 报告落盘） | FR-07 | ☑ |
 | V0.3-03 | 技术栈识别 + Adapter 声明式规格 + 验证入库 + 未验证不可复用（AC-05-1/05-2） | FR-05 | ☑ |
-| V0.3-04 | 自动构建/自动测试接入工作流（Adapter 与 QualityRunner 接到任务与阶段推进） | FR-07 | ☐ |
-| V0.3-05 | TechnologyComponent 模型（一个 Project 多个技术组件） | FR-05 | ☐ |
+| V0.3-04 | 自动构建/自动测试接入工作流（Adapter 与 QualityRunner 接到任务与阶段推进） | FR-07 | ☑ |
+| V0.3-05 | TechnologyComponent 模型（一个 Project 多个技术组件） | FR-05 | ☑ |
 
 ## 后续版本
 

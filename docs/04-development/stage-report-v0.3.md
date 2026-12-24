@@ -46,3 +46,32 @@
 
 V0.3-01 / V0.3-02 / V0.3-03 ✅ 完成。
 V0.3-04（自动构建/自动测试接入工作流）、V0.3-05（TechnologyComponent 模型）待下一批。
+
+---
+
+## 追加：V0.3-04 自动构建/测试接入工作流 & V0.3-05 TechnologyComponent（2026-12-24）
+
+### 执行内容
+
+1. **TechnologyComponent 模型**（V0.3-05）
+   - `models/database.py`：新增 `technology_components` 表（project_id / name / language / framework / build_tool / test_tool / work_dir / adapter_id / config）
+   - `api/component.py`：`GET /components?project_id=`、`POST /components`（校验项目与 Adapter 存在）
+2. **QualityCenter**（V0.3-04）
+   - `services/quality_center.py`：`QualityCenter.run(project_id)`
+     - 解析 Adapter：优先技术组件关联的 adapter_id，其次按 technology_type 匹配已验证 Adapter
+     - 拒绝未验证 Adapter（AC-05-1）
+     - 依次执行 build → test → lint，某步失败即停止后续步骤
+     - 事件：`build.started/passed/failed`、`test.started/passed/failed`、`lint.completed`
+     - 测试通过时登记 `test_report` 产物（供阶段门禁 testing→delivering 使用）
+   - `api/quality.py`：`POST /projects/{id}/quality/run`
+3. 测试：`tests/test_v03_components.py`（4 用例）、`tests/test_v03_quality_center.py`（6 用例）
+
+### 测试结果
+
+```
+117 passed, 2 warnings in 44.27s
+```
+
+### 验收状态
+
+V0.3-04 ✅、V0.3-05 ✅ 完成。**V0.3 全部完成。**

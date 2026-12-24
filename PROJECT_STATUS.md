@@ -13,8 +13,8 @@
 | 01 需求分析 | ✅ | ✅ | FR-01~FR-11 含 AC 编号；OPEN-01~03 预留接口；OPEN-04 已确认 | [requirements-spec](docs/01-requirements/requirements-spec.md) · [open-questions](docs/01-requirements/open-questions.md) · [stage-report](docs/01-requirements/stage-report.md) |
 | 02 技术方案 | ✅ | ✅ | 7 份设计文档 + 5 份 ADR 产出；接口层含 TBD-04 未核实项标注；GAP-01 补偿完成 | [architecture](docs/02-architecture/architecture-overview.md) · [interfaces](docs/02-architecture/module-interfaces.md) · [data-model](docs/02-architecture/data-model.md) · [workflow](docs/02-architecture/workflow-design.md) · [events](docs/02-architecture/event-model.md) · [api](docs/02-architecture/api-design.md) · [ADR×5](docs/02-architecture/adr/ADR-001-sqlite-storage.md) · [stage-report](docs/02-architecture/stage-report.md) |
 | 03 UI 原型 | ⬜ | — | — | — |
-| 04 开发 | ◐ | — | V0.1、V0.2 完成；V0.3 第一批（环境检测 + 质量执行器 + Adapter 中心）完成：107/107 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) · [stage-report-v0.3](docs/04-development/stage-report-v0.3.md) |
-| 05 测试 | ◐ | — | 测试 107/107 通过；测试报告待落档 | [test_v01_api.py](server/tests/test_v01_api.py) · [test_v01_workspace.py](server/tests/test_v01_workspace.py) · [test_v01_git_provider.py](server/tests/test_v01_git_provider.py) · [test_v02_workflow.py](server/tests/test_v02_workflow.py) · [test_v02_scheduler.py](server/tests/test_v02_scheduler.py) · [test_v02_templates.py](server/tests/test_v02_templates.py) · [test_v02_worktree.py](server/tests/test_v02_worktree.py) · [test_v02_pr_flow.py](server/tests/test_v02_pr_flow.py) · [test_v03_environment.py](server/tests/test_v03_environment.py) · [test_v03_quality.py](server/tests/test_v03_quality.py) · [test_v03_adapters.py](server/tests/test_v03_adapters.py) |
+| 04 开发 | ◐ | — | V0.1、V0.2、V0.3 全部完成：117/117 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) · [stage-report-v0.3](docs/04-development/stage-report-v0.3.md) |
+| 05 测试 | ◐ | — | 测试 117/117 通过；测试报告待落档 | 全部测试见 `server/tests/` |
 | 06 交付 | ⬜ | — | — | — |
 
 ---
@@ -52,8 +52,8 @@
 | V0.3-01 | 执行环境检测 | ✅ | [environment.py](server/src/services/environment.py) · [api/environment.py](server/src/api/environment.py) |
 | V0.3-02 | 质量执行器（build/test/lint） | ✅ | [quality.py](server/src/services/quality.py) |
 | V0.3-03 | 技术栈识别 + Adapter 声明式规格 + 验证入库 | ✅ | [adapters.py](server/src/services/adapters.py) · [api/adapter.py](server/src/api/adapter.py) |
-| V0.3-04 | 自动构建/自动测试接入工作流 | ⬜ | — |
-| V0.3-05 | TechnologyComponent 模型 | ⬜ | — |
+| V0.3-04 | 自动构建/自动测试接入工作流 | ✅ | [quality_center.py](server/src/services/quality_center.py) · [api/quality.py](server/src/api/quality.py) |
+| V0.3-05 | TechnologyComponent 模型 | ✅ | [database.py](server/src/models/database.py) · [api/component.py](server/src/api/component.py) |
 
 ---
 

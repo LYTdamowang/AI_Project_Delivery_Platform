@@ -136,8 +136,9 @@
 | GET | `/adapters/{id}` | 获取 Adapter 详情 |
 | POST | `/adapters/{id}/verify` | 实际验证（环境检测 + build/test 命令），通过才 is_verified=true |
 | GET | `/environment/check` | 检测本机执行环境（系统 + 工具链）|
-| GET | `/components` | 列出 TechnologyComponent（`?project_id=`，待实现）|
-| POST | `/components` | 创建 TechnologyComponent（待实现）|
+| GET | `/components` | 列出 TechnologyComponent（`?project_id=`）|
+| POST | `/components` | 创建 TechnologyComponent（可关联 adapter_id）|
+| POST | `/projects/{id}/quality/run` | 按已验证 Adapter 执行 build/test/lint，写事件与 test_report 产物 |
 
 ### V0.4 — 可视化与实时
 

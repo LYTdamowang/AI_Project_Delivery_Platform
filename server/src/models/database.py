@@ -186,3 +186,26 @@ class TechnologyAdapter(Base):
 
     created_at = Column(DateTime, default=_now)
     updated_at = Column(DateTime, default=_now, onupdate=_now)
+
+
+class TechnologyComponent(Base):
+    """技术组件模型 - 一个 Project 可包含多个技术组件（V0.3-05，FR-05）
+
+    例如企业管理系统可同时包含 Java 后端、Vue 前端、Python AI 服务，
+    每个组件有自己的技术栈、工作目录与关联的 Adapter。
+    """
+    __tablename__ = "technology_components"
+
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
+
+    name = Column(String(255), nullable=False)
+    language = Column(String(100), nullable=True)
+    framework = Column(String(100), nullable=True)
+    build_tool = Column(String(100), nullable=True)
+    test_tool = Column(String(100), nullable=True)
+    work_dir = Column(String(500), nullable=True)   # 相对项目工作区的子目录
+    adapter_id = Column(Integer, ForeignKey("technology_adapters.id"), nullable=True)
+    config = Column(JSON, nullable=True)
+
+    created_at = Column(DateTime, default=_now)
