@@ -97,7 +97,7 @@ class ProjectResponse(BaseModel):
     template_name: Optional[str]
     needs_human_review: bool
     human_reviewed: bool
-    extra_data: Dict[str, Any]
+    extra_data: Optional[Dict[str, Any]] = None
     created_at: datetime
     updated_at: datetime
     completed_at: Optional[datetime]
@@ -148,8 +148,8 @@ class TaskResponse(BaseModel):
     task_type: TaskType
     status: TaskStatus
     priority: int
-    depends_on: List[int]
-    config: Dict[str, Any]
+    depends_on: Optional[List[int]] = None
+    config: Optional[Dict[str, Any]] = None
     created_at: datetime
     started_at: Optional[datetime]
     completed_at: Optional[datetime]
@@ -205,7 +205,7 @@ class AgentRunResponse(BaseModel):
     input_tokens: int
     output_tokens: int
     estimated_cost: Optional[float]
-    config: Dict[str, Any]
+    config: Optional[Dict[str, Any]] = None
     created_at: datetime
     started_at: Optional[datetime]
     completed_at: Optional[datetime]
@@ -232,8 +232,8 @@ class EventResponse(BaseModel):
     event_type: str
     severity: EventSeverity
     message: Optional[str]
-    details: Dict[str, Any]
-    context: Dict[str, Any]
+    details: Optional[Dict[str, Any]] = None
+    context: Optional[Dict[str, Any]] = None
     created_at: datetime
 
 
@@ -280,10 +280,10 @@ class TemplateResponse(BaseModel):
     name: str
     description: Optional[str]
     template_type: TemplateType
-    supported_technologies: Dict[str, Any]
+    supported_technologies: Optional[Dict[str, Any]] = None
     source_path: Optional[str]
     is_active: bool
-    config: Dict[str, Any]
+    config: Optional[Dict[str, Any]] = None
     created_at: datetime
     updated_at: datetime
 

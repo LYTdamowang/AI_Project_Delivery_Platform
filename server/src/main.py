@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import settings
+from core.database import init_db
 from api import router as api_router
 
 
@@ -22,8 +23,11 @@ async def lifespan(app: FastAPI):
     print("AI Project Delivery Platform 服务启动")
     print(f"配置加载: {settings.env}")
 
-    # 可以在这里初始化一些全局资源
-    # 例如数据库连接池、 Codex 客户端等
+    # 建表（幂等）并创建数据目录
+    if settings.database_url.startswith("sqlite"):
+        db_path = settings.database_url.removeprefix("sqlite:///")
+        os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
+    init_db()
 
     yield
 

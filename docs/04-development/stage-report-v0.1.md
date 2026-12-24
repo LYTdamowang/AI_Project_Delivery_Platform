@@ -1,0 +1,48 @@
+# 阶段报告 — 03 核心 API 服务（V0.1-01 ～ V0.1-05）
+
+- 阶段目标：实现 V0.1 核心 API，使后端可启动并通过测试。
+- 对应任务：V0.1-01（数据模型）、V0.1-02（部分，事件 API）、V0.1-05（全部路由）、V0.1-06（测试）。
+
+## 执行内容
+
+1. 建 `.venv`（Python 3.12.10），安装 `requirements.txt` 全部依赖。
+2. 新增 `core/database.py`：SQLAlchemy engine + SessionLocal + `init_db()`。
+3. 修复 `models/database.py`：
+   - `declarative_base` 改为 `sqlalchemy.orm.declarative_base`（消除 MovedIn20Warning）。
+   - `datetime.utcnow` 全部替换为 `datetime.now(UTC)`（消除 DeprecationWarning）。
+   - `Project.metadata` 改名为 `extra_data`（避免 SQLAlchemy 保留属性冲突）。
+4. 实现 6 个路由模块：`project.py`、`task.py`、`agent.py`、`event.py`、`artifact.py`、`template.py`。
+5. `api/__init__.py` 聚合路由，`main.py` 加入 `init_db()` 调用和数据目录创建。
+6. `api/project.py` 中 `payload.dict()` 改为 `payload.model_dump()`（Pydantic V2）。
+7. 修复 schema 中 `config`/`depends_on`/`extra_data`/`details`/`context` 的 `Dict` 必填声明（改为 `Optional`），解决响应序列化 ValidationError。
+8. 编写 `tests/test_v01_api.py`，覆盖 AC-01-1、AC-03-1、AC-09-1。
+
+## 产生的文件
+
+- `server/src/core/database.py`
+- `server/src/api/project.py`、`task.py`、`agent.py`、`event.py`、`artifact.py`、`template.py`
+- `server/tests/test_v01_api.py`、`server/tests/__init__.py`
+- `server/.venv/`（已加入 `.gitignore`，不入库）
+
+## 遇到的问题与修改记录
+
+1. `api/__init__.py` 引用的 6 个子路由模块不存在，服务无法启动 → 本次补齐。
+2. `schemas` 中多处 `Dict[str, Any]` 必填字段在 ORM 返回 `None` 时触发 ResponseValidationError → 改为 `Optional`。
+3. `Edit` 工具替换范围过大导致 `models/database.py` 损坏（`Task` class 定义头丢失）→ 整体重写文件修复。
+
+## 测试结果
+
+```
+19 passed, 2 warnings in 2.25s
+```
+
+覆盖：FR-01（AC-01-1）、FR-03（AC-03-1）、FR-09（AC-09-1）及基础 CRUD。
+剩余 2 条 warning（Pydantic `class Config` 写法）将在后续迁移到 `model_config = ConfigDict(...)` 时统一清理。
+
+## 截图位置
+
+不适用（API 测试无 UI）。
+
+## 验收状态
+
+V0.1-01、V0.1-05、V0.1-06（部分）通过。V0.1-02（事件 API 记录完成，EventBus 和实时推送在 V0.4 实现）、V0.1-03（工作区初始化 Git 在 V0.1 下一轮实现）、V0.1-04（AgentExecutor 抽象在下一轮实现）待继续。
