@@ -65,3 +65,14 @@
 - 测试：`ConcurrencyProbeExecutor` 探针验证——files_scope 不相交的两个任务 `max_active == 2`；
   范围重叠时 `max_active == 1`（`test_v05_task_model.py` 共 10 用例）
 - 全量 169/169 通过
+
+### 追加：Worktree 隔离 + files_scope 硬校验 + 验收合并（2026-12-24）
+
+- 调度器 `_prepare_task`：为每个任务创建独立 Git Worktree（`task-<id>` 分支），`ExecutionContext.workspace_path` 指向 worktree
+- `_finish_task`：任务完成后用 `git status --porcelain --untracked-files=all` 校验改动是否在 `files_scope` 内；
+  越界 → `failed` + `reject_reason` + `task.scope_violation` 事件
+- `finalize_task_worktree`：自动完成 / 验收通过（accept）后 commit → merge 回主工作区 → 删除 worktree；
+  合并失败 → `task.merge_conflict` 事件
+- WorktreeManager.merge 补提交身份（`-c user.name/email`）
+- 测试：`tests/test_v05_scope_and_worktree.py` 4 用例（worktree 隔离、越界失败、范围内完成并合并、review 通过后合并）
+- 全量 173/173 通过

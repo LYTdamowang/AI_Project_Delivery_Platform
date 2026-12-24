@@ -9,8 +9,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from models.database import Event, Task
+from models.database import Event, Project, Task
 from schemas import TaskCreate, TaskResponse
+from services.scheduler import finalize_task_worktree
 
 router = APIRouter()
 
@@ -178,6 +179,9 @@ def accept_task(task_id: int, db: Session = Depends(get_db)):
     task.status = "completed"
     task.completed_at = datetime.now(UTC)
     _task_event(db, task, "task.accepted", f"任务验收通过: {task.name}")
+    project = db.get(Project, task.project_id)
+    if project is not None:
+        finalize_task_worktree(db, project, task)
     db.commit()
     db.refresh(task)
     return task

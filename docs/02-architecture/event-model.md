@@ -28,6 +28,8 @@
 | `task.review_required` | 任务执行完成，等待人工验收 | info | task |
 | `task.accepted` | 任务验收通过 | info | task |
 | `task.rejected` | 任务被打回重做（details.reason）| warning | task |
+| `task.scope_violation` | 任务改动超出 files_scope（details.out_of_scope）| error | task |
+| `task.merge_conflict` | 任务改动合并回主工作区失败 | warning | task |
 
 ### 1.2 Agent 执行事件
 

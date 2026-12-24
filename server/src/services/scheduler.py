@@ -13,13 +13,17 @@ Scheduler — 任务 DAG 调度器（V0.2，FR-02 / docs/02-architecture/workflo
 from __future__ import annotations
 
 import asyncio
+import subprocess
 from datetime import datetime, UTC
+from pathlib import Path
 
 from sqlalchemy.orm import Session
 
 from core.config import settings
 from core.interfaces import AgentExecutor, ExecutionContext, ExecutionResult, ExecutionStatus
 from models.database import AgentRun, Event, Project, Task
+from services.pr_flow import PRFlowError, commit_all
+from services.worktree import WorktreeError, WorktreeManager
 
 # task_type → agent_type 映射
 TASK_TYPE_AGENT_MAP: dict[str, str] = {
@@ -45,6 +49,63 @@ def ready_tasks(db: Session, project_id: int) -> list[Task]:
             ready.append(task)
     ready.sort(key=lambda t: (-(t.priority or 0), t.id))
     return ready
+
+
+def _git_changed_files(path: Path) -> list[str]:
+    """列出 worktree 中已改动（含未跟踪）的文件（相对路径）"""
+    try:
+        cp = subprocess.run(
+            ["git", "-C", str(path), "status", "--porcelain", "--untracked-files=all"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return []
+    if cp.returncode != 0:
+        return []
+    files: list[str] = []
+    for line in cp.stdout.splitlines():
+        if len(line) < 4:
+            continue
+        name = line[3:].strip()
+        if " -> " in name:
+            name = name.split(" -> ")[-1].strip()
+        if name.startswith('"') and name.endswith('"'):
+            name = name[1:-1]
+        files.append(name)
+    return files
+
+
+def _out_of_scope(changed: list[str], files_scope: list[str]) -> list[str]:
+    """返回超出 files_scope 声明范围的改动文件列表（files_scope 为空表示不限制）"""
+    scopes = [s.rstrip("/") for s in files_scope if s and s.strip()]
+    if not scopes:
+        return []
+    return [f for f in changed if not any(f == s or f.startswith(s + "/") for s in scopes)]
+
+
+def finalize_task_worktree(db: Session, project: Project, task: Task) -> None:
+    """提交 worktree 改动并合并回主工作区（任务完成/验收通过时调用；best-effort，冲突写事件）"""
+    if not project.project_path:
+        return
+    manager = WorktreeManager(project.project_path)
+    wt = manager.worktree_path(task.id)
+    if not wt.exists():
+        return
+    try:
+        commit_all(wt, f"task-{task.id}: {task.name}")
+        manager.merge(task.id)
+        manager.remove(task.id, delete_branch=True)
+    except (PRFlowError, WorktreeError) as exc:
+        db.add(Event(
+            project_id=project.id,
+            task_id=task.id,
+            event_type="task.merge_conflict",
+            severity="warning",
+            message=f"任务改动合并失败: {exc}",
+            details={"error": str(exc)},
+            context={},
+        ))
+        db.commit()
 
 
 def _select_parallel_batch(ready: list[Task], capacity: int) -> list[Task]:
@@ -132,10 +193,10 @@ class Scheduler:
             return []
 
         # 1) 顺序准备（共用 db session，不能并发写）：置 running、建 AgentRun、写事件
-        prepared: list[tuple[Task, AgentRun, str]] = []
+        prepared: list[tuple[Task, AgentRun, str, str]] = []
         for task in batch:
-            run, agent_type = self._prepare_task(project, task)
-            prepared.append((task, run, agent_type))
+            run, agent_type, workspace_path = self._prepare_task(project, task)
+            prepared.append((task, run, agent_type, workspace_path))
         self.db.commit()
 
         # 2) 真正并发执行：同批任务的 executor.execute 同时跑
@@ -144,11 +205,11 @@ class Scheduler:
                 run_id=run.id,
                 project_id=project.id,
                 task_id=task.id,
-                workspace_path=project.project_path or "",
+                workspace_path=workspace_path,
                 prompt=task.description or task.name,
                 agent_type=agent_type,
             )
-            for task, run, agent_type in prepared
+            for task, run, agent_type, workspace_path in prepared
         ]
         raw_results = await asyncio.gather(
             *(self.executor.execute(ctx) for ctx in contexts),
@@ -156,7 +217,7 @@ class Scheduler:
         )
 
         # 3) 顺序收尾：更新状态、写事件、commit
-        for (task, run, agent_type), result in zip(prepared, raw_results):
+        for (task, run, agent_type, _), result in zip(prepared, raw_results):
             if isinstance(result, Exception):
                 result = ExecutionResult(
                     status=ExecutionStatus.FAILED,
@@ -165,13 +226,25 @@ class Scheduler:
                 )
             self._finish_task(project, task, run, agent_type, result)
 
-        return [task.id for task, _, _ in prepared]
+        return [task.id for task, _, _, _ in prepared]
 
-    def _prepare_task(self, project: Project, task: Task) -> tuple[AgentRun, str]:
-        """把任务置为 running、创建 AgentRun、写开始事件（不 commit，由调用方统一提交）"""
+    def _prepare_task(self, project: Project, task: Task) -> tuple[AgentRun, str, str]:
+        """把任务置为 running、创建 AgentRun、写开始事件；返回 (run, agent_type, workspace_path)
+
+        workspace_path：项目工作区是 git 仓库时为该任务创建独立 Git Worktree（隔离写入），
+        否则退回项目工作区目录。不 commit，由调用方统一提交。
+        """
         now = datetime.now(UTC)
         task.status = "running"
         task.started_at = now
+
+        workspace_path = project.project_path or ""
+        if workspace_path and (Path(workspace_path) / ".git").exists():
+            try:
+                wt = WorktreeManager(workspace_path).create(task.id, branch=f"task-{task.id}")
+                workspace_path = str(wt)
+            except WorktreeError:
+                pass  # 创建 worktree 失败时退回项目工作区
 
         prior_runs = self.db.query(AgentRun).filter(AgentRun.task_id == task.id).count()
         agent_type = TASK_TYPE_AGENT_MAP.get(task.task_type or "", "dev_agent")
@@ -201,7 +274,7 @@ class Scheduler:
             task_id=task.id,
             agent_run_id=run.id,
         )
-        return run, agent_type
+        return run, agent_type, workspace_path
 
     def _finish_task(
         self,
@@ -215,6 +288,29 @@ class Scheduler:
         finished = datetime.now(UTC)
 
         if result.status == ExecutionStatus.COMPLETED:
+            # files_scope 硬校验：worktree 里的改动超出声明范围 → 任务失败（不靠提示词）
+            if task.files_scope and project.project_path:
+                wt = WorktreeManager(project.project_path).worktree_path(task.id)
+                if wt.exists():
+                    out = _out_of_scope(_git_changed_files(wt), list(task.files_scope))
+                    if out:
+                        run.status = "failed"
+                        run.error_message = f"改动超出 files_scope: {', '.join(out)}"
+                        run.completed_at = finished
+                        task.status = "failed"
+                        task.reject_reason = run.error_message
+                        self._emit(
+                            project.id,
+                            "task.scope_violation",
+                            f"任务改动超出声明范围: {', '.join(out)}",
+                            severity="error",
+                            task_id=task.id,
+                            agent_run_id=run.id,
+                            details={"out_of_scope": out},
+                        )
+                        self.db.commit()
+                        return
+
             run.status = "completed"
             run.input_tokens = result.input_tokens
             run.output_tokens = result.output_tokens
@@ -239,6 +335,7 @@ class Scheduler:
             else:
                 task.status = "completed"
                 task.completed_at = finished
+                finalize_task_worktree(self.db, project, task)
                 self._emit(
                     project.id,
                     "task.completed",

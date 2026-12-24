@@ -109,10 +109,11 @@ class WorktreeManager:
     def merge(self, task_id: int, no_ff: bool = True) -> None:
         """把任务分支合并回主工作区当前分支（默认 --no-ff，保留合并记录）。"""
         branch = self.branch_name(task_id)
+        identity = ["-c", "user.name=AI Project Delivery Platform", "-c", "user.email=platform@local"]
         if no_ff:
-            args = ["merge", "--no-ff", branch, "-m", f"merge task-{task_id}"]
+            args = [*identity, "merge", "--no-ff", branch, "-m", f"merge task-{task_id}"]
         else:
-            args = ["merge", branch]
+            args = [*identity, "merge", branch]
         cp = self._git(*args)
         if cp.returncode != 0:
             raise WorktreeError(f"合并任务分支失败: {cp.stderr.strip() or cp.stdout.strip()}")

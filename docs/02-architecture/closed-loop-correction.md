@@ -71,6 +71,18 @@
 - 目的：避免并行任务写冲突，也让「文件契约」的低实时性影响可接受
 - 测试：`tests/test_v05_task_model.py`（8 用例）
 
+### 硬约束：怎么确保 Agent 按规矩干活（2026-12-24 追加）
+
+「规定」不靠提示词让 agent 自愿遵守，靠「隔离 + 限制 + 检查」：
+
+1. **Worktree 隔离**：调度器 `_prepare_task` 为每个任务在 `workspaces/.worktrees/` 创建独立 Git Worktree
+   （分支 `task-<id>`），`ExecutionContext.workspace_path` 指向该 worktree；agent 改不到主工作区
+2. **files_scope 硬校验**：任务完成后用 `git status --porcelain --untracked-files=all` 列出 worktree 改动，
+   与 `files_scope` 比对——超出声明范围 → 任务 `failed` + `reject_reason` + `task.scope_violation` 事件（不靠提示词）
+3. **合并权在平台**：验收通过（自动 completed 或人工 accept）后 `finalize_task_worktree`：
+   commit → merge 回主工作区 → 删除 worktree 与分支；合并失败 → `task.merge_conflict` 事件
+4. 待验收（review）期间不合并；打回的任务 worktree 保留，重跑时复用
+
 ## 实施顺序
 
 1. ✅ 需求输入（文本 + 文档上传）
