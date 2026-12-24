@@ -1,0 +1,21 @@
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+pydantic==2.5.3
+pydantic-settings==2.2.1
+sqlalchemy==2.0.25
+aiosqlite==0.19.0
+python-dotenv==1.0.0
+httpx==0.26.0
+python-multipart==0.0.9
+pyyaml==6.0.1
+gitpython==3.1.43
+
+# Testing
+pytest==7.4.4
+pytest-asyncio==0.23.4
+
+# Automation
+playwright==1.41.0
+
+# AI Integration (placeholder for Codex SDK)
+# codex-sdk==0.1.0  #待实现

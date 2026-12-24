@@ -1,0 +1,58 @@
+"""
+AI Project Delivery Platform - 核心配置
+"""
+
+from pydantic_settings import BaseSettings
+from pydantic import Field
+from typing import List, Optional
+
+
+class Settings(BaseSettings):
+    """应用配置"""
+
+    # 环境配置
+    env: str = Field(default="development")
+    debug: bool = Field(default=False)
+
+    # 服务器配置
+    host: str = Field(default="0.0.0.0")
+    port: int = Field(default=8000)
+    reload: bool = Field(default=True)
+
+    # CORS 配置
+    cors_origins: List[str] = Field(default=["http://localhost:3000"])
+
+    # 数据库配置
+    database_url: str = Field(default="sqlite:///./data/app.db")
+
+    # Codex 执行配置（具体参数待 TBD-04 按官方文档核实）
+    codex_executor: str = Field(default="cli")  # cli | sdk | mock
+    codex_cli_path: str = Field(default="codex")
+    codex_sandbox_mode: str = Field(default="workspace-write")
+    codex_api_key: Optional[str] = Field(default=None)
+
+    # 项目根目录
+    project_root: str = Field(default="")
+
+    # 临时文件目录
+    temp_dir: str = Field(default="./data/temp")
+
+    # 日志配置
+    log_level: str = Field(default="INFO")
+
+    # 工作流配置
+    max_concurrent_projects: int = Field(default=5)
+    max_concurrent_tasks: int = Field(default=3)
+    task_timeout_minutes: int = Field(default=60)
+    max_retry_count: int = Field(default=3)
+
+    # 技术栈适配配置
+    adapter_auto_generate: bool = Field(default=True)
+
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+
+
+# 全局配置实例
+settings = Settings()

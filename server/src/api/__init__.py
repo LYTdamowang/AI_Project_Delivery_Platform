@@ -1,0 +1,33 @@
+"""
+AI Project Delivery Platform - API 路由聚合
+"""
+
+from fastapi import APIRouter
+
+from api import project, task, agent, event, artifact, template
+
+router = APIRouter()
+
+# 包含各个子路由
+router.include_router(project.router, prefix="/projects", tags=["projects"])
+router.include_router(task.router, prefix="/tasks", tags=["tasks"])
+router.include_router(agent.router, prefix="/agents", tags=["agents"])
+router.include_router(event.router, prefix="/events", tags=["events"])
+router.include_router(artifact.router, prefix="/artifacts", tags=["artifacts"])
+router.include_router(template.router, prefix="/templates", tags=["templates"])
+
+
+@router.get("/health")
+async def health_check():
+    """健康检查"""
+    return {"status": "healthy"}
+
+
+@router.get("/")
+async def root():
+    """根路径"""
+    return {
+        "name": "AI Project Delivery Platform API",
+        "version": "0.1.0",
+        "description": "AI 自动化项目交付平台后端服务"
+    }

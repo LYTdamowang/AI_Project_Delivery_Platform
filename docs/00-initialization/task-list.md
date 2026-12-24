@@ -1,0 +1,29 @@
+# 项目任务清单
+
+状态：☐ 未开始　◐ 进行中　☑ 完成
+
+## 阶段文档
+
+- ◐ 00 项目初始化（Git、AGENTS.md、目录规范、任务清单）
+- ◐ 01 需求分析（requirements-spec.md、open-questions.md）
+- ☐ 02 技术方案（架构、模块接口、数据模型与 ER 图、状态机、事件模型、API、ADR）
+- ☐ 03 UI 原型（V0.4 前完成）
+
+## V0.1 Codex 调度、项目初始化、基础日志
+
+| 编号 | 任务 | 关联需求 |
+|------|------|----------|
+| V0.1-01 | 数据模型与数据库初始化（Project / TechnologyComponent / Stage / Task / AgentRun / Event / Artifact） | FR-01、FR-02、FR-03 |
+| V0.1-02 | 事件系统：EventBus + 持久化 + 日志脱敏 | FR-09 |
+| V0.1-03 | 项目初始化服务：工作区目录、git init、AGENTS.md、阶段文档骨架、规则与模板加载占位 | FR-01、FR-04 |
+| V0.1-04 | AgentExecutor 抽象 + Codex CLI 执行器 + Mock 执行器（用于测试） | FR-03 |
+| V0.1-05 | 项目 / 任务 / Agent Run / 事件 API | FR-01、FR-03、FR-09 |
+| V0.1-06 | 单元测试与集成测试，输出测试报告 | FR-07 |
+
+## 后续版本
+
+- V0.2：多项目调度器、任务 DAG、并发控制、Git Worktree 隔离、模板匹配
+- V0.3：技术栈识别、Adapter 生成与验证、环境检测、自动构建与测试
+- V0.4：React 前端（看板、工作流、监控、日志、Diff）、WebSocket/SSE、暂停/恢复
+- V0.5：修复循环与熔断、Playwright 截图、Demo、文档与交付包
+- V1.0：整体联调、效果评估指标、交付文档
