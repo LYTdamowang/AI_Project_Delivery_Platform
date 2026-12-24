@@ -146,6 +146,7 @@
 
 | 方法 | 路径 | 描述 |
 |------|------|------|
+| GET | `/projects/overview` | 项目总览（首页卡片用：每个项目的任务/产物/执行统计与最新事件）✅ 已实现 |
 | GET | `/projects/{id}/status` | 项目仪表盘数据（项目信息 + 统计 + 产物 + 最近事件）✅ 已实现 |
 | GET | `/artifacts/{id}/content` | 获取产物文件内容（Markdown 渲染用）✅ 已实现 |
 | WS | `/ws/events` | WebSocket 事件流（`?project_id=&after_id=`）✅ 已实现 |

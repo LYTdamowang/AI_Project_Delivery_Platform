@@ -1,17 +1,31 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { createProject, fetchProjects } from '../api';
-import type { Project } from '../types';
-import { formatTime, STATUS_LABELS } from '../utils';
+import { createProject, fetchProjectsOverview } from '../api';
+import type { ProjectOverview } from '../types';
+import { formatTime, STAGES, STATUS_LABELS } from '../utils';
+
+const PRIORITY_LABELS: Record<string, string> = {
+  low: '低',
+  normal: '普通',
+  high: '高',
+  critical: '紧急',
+};
+
+function stageProgress(status: string): number {
+  if (status === 'cancelled') return 0;
+  const idx = STAGES.findIndex((s) => s.key === status);
+  if (idx < 0) return 0;
+  return Math.round((idx / (STAGES.length - 1)) * 100);
+}
 
 export default function ProjectList() {
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<ProjectOverview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [name, setName] = useState('');
 
   const load = () => {
     setLoading(true);
-    fetchProjects()
+    fetchProjectsOverview()
       .then(setProjects)
       .catch((e) => setError(String(e)))
       .finally(() => setLoading(false));
@@ -36,7 +50,7 @@ export default function ProjectList() {
   return (
     <div>
       <div className="toolbar">
-        <h2>项目列表</h2>
+        <h2>项目总览</h2>
         <form onSubmit={onCreate} className="inline-form">
           <input
             value={name}
@@ -52,38 +66,55 @@ export default function ProjectList() {
       ) : projects.length === 0 ? (
         <p className="muted">暂无项目</p>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>名称</th>
-              <th>状态</th>
-              <th>优先级</th>
-              <th>客户</th>
-              <th>创建时间</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {projects.map((p) => (
-              <tr key={p.id}>
-                <td>{p.id}</td>
-                <td>{p.name}</td>
-                <td>
-                  <span className={`badge status-${p.status}`}>
-                    {STATUS_LABELS[p.status] ?? p.status}
-                  </span>
-                </td>
-                <td>{p.priority}</td>
-                <td>{p.customer ?? '—'}</td>
-                <td>{formatTime(p.created_at)}</td>
-                <td>
-                  <a href={`#/projects/${p.id}`}>查看仪表盘 →</a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="project-grid">
+          {projects.map((p) => (
+            <a key={p.id} className="project-card" href={`#/projects/${p.id}`}>
+              <div className="card-top">
+                <span className="card-title">{p.name}</span>
+                <span className={`badge status-${p.status}`}>
+                  {STATUS_LABELS[p.status] ?? p.status}
+                </span>
+              </div>
+              <div className="card-meta">
+                <span>ID {p.id}</span>
+                {p.customer && <span>客户 {p.customer}</span>}
+                {p.technology_type && <span>{p.technology_type}</span>}
+                <span>优先级 {PRIORITY_LABELS[p.priority] ?? p.priority}</span>
+              </div>
+              <div className="progress-row">
+                <div className="progress-bar">
+                  <div
+                    className="progress-fill"
+                    style={{ width: `${stageProgress(p.status)}%` }}
+                  />
+                </div>
+                <span className="progress-label">
+                  {STATUS_LABELS[p.status] ?? p.status}
+                </span>
+              </div>
+              <div className="card-stats">
+                <span>任务 {p.task_completed}/{p.task_total}</span>
+                <span>失败 {p.task_failed}</span>
+                <span>产物 {p.artifact_count}</span>
+                <span>执行 {p.agent_run_count}</span>
+              </div>
+              <div className="card-event">
+                {p.latest_event ? (
+                  <>
+                    <span className="event-type">{p.latest_event.event_type}</span>{' '}
+                    {p.latest_event.message}
+                  </>
+                ) : (
+                  <span className="muted">暂无事件</span>
+                )}
+              </div>
+              <div className="card-footer">
+                <span className="muted">创建于 {formatTime(p.created_at)}</span>
+                <span className="enter-link">查看仪表盘 →</span>
+              </div>
+            </a>
+          ))}
+        </div>
       )}
     </div>
   );

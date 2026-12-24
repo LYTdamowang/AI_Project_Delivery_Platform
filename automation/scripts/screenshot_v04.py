@@ -58,11 +58,11 @@ def main() -> int:
         browser = pw.chromium.launch()
         page = browser.new_page(viewport={"width": 1280, "height": 900})
 
-        # 1. 项目列表（用 domcontentloaded：仪表盘页有 SSE 长连接，networkidle 不会满足）
+        # 1. 项目总览卡片（只截首屏：本地 dev 库可能累积很多项目，full_page 会过长）
         page.goto(f"{WEB}/#/", wait_until="domcontentloaded")
-        page.wait_for_selector("table.table", timeout=10000)
+        page.wait_for_selector(".project-card", timeout=10000)
         page.wait_for_timeout(500)
-        page.screenshot(path=str(OUT_DIR / "v04-project-list.png"), full_page=True)
+        page.screenshot(path=str(OUT_DIR / "v04-project-list.png"))
 
         # 2. 项目仪表盘（阶段 stepper / 统计 / 任务 / 产物 / 事件 + 实时连接）
         page.goto(f"{WEB}/#/projects/{pid}", wait_until="domcontentloaded")

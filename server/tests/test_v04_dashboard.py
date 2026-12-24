@@ -46,6 +46,30 @@ class TestProjectStatus:
         assert r.status_code == 404
 
 
+class TestProjectsOverview:
+    def test_overview_aggregates_per_project(self, client):
+        p = make_project(client)
+        pid = p["id"]
+        t = client.post("/api/v1/tasks", json={
+            "project_id": pid, "name": "开发任务", "task_type": "development",
+        }).json()
+        client.post(f"/api/v1/artifacts?project_id={pid}&document_type=requirements"
+                    f"&document_name=需求规格&file_path=docs/req.md")
+        client.post(f"/api/v1/agents?task_id={t['id']}&agent_type=dev_agent")
+
+        r = client.get("/api/v1/projects/overview")
+        assert r.status_code == 200, r.text
+        items = r.json()
+        item = next(x for x in items if x["id"] == pid)
+        assert item["name"] == "仪表盘项目"
+        assert item["task_total"] == 1
+        assert item["task_completed"] == 0
+        assert item["artifact_count"] == 1
+        assert item["agent_run_count"] == 1
+        assert item["latest_event"] is not None
+        assert item["latest_event"]["event_type"]
+
+
 class TestArtifactContent:
     def test_content_exists(self, client):
         p = make_project(client)

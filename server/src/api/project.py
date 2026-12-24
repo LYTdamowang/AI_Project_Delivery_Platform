@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from models.database import Event, Project, Task
+from models.database import AgentRun, DocumentArtifact, Event, Project, Task
 from schemas import (
     ProjectCreate, ProjectResponse, ProjectUpdate, ResponseModel,
 )
@@ -83,6 +83,51 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(project)
     return project
+
+
+@router.get("/overview")
+def projects_overview(db: Session = Depends(get_db)):
+    """项目总览（V0.4 首页卡片用）：每个项目聚合任务/产物/执行统计与最新事件"""
+    projects = db.query(Project).order_by(Project.id.desc()).all()
+    result = []
+    for p in projects:
+        tasks = db.query(Task).filter(Task.project_id == p.id).all()
+        artifacts_count = (
+            db.query(DocumentArtifact).filter(DocumentArtifact.project_id == p.id).count()
+        )
+        runs_count = db.query(AgentRun).filter(AgentRun.project_id == p.id).count()
+        latest = (
+            db.query(Event)
+            .filter(Event.project_id == p.id)
+            .order_by(Event.id.desc())
+            .first()
+        )
+        result.append({
+            "id": p.id,
+            "name": p.name,
+            "description": p.description,
+            "customer": p.customer,
+            "status": p.status,
+            "priority": p.priority,
+            "technology_type": p.technology_type,
+            "created_at": p.created_at.isoformat() if p.created_at else None,
+            "task_total": len(tasks),
+            "task_completed": sum(1 for t in tasks if t.status == "completed"),
+            "task_failed": sum(1 for t in tasks if t.status == "failed"),
+            "artifact_count": artifacts_count,
+            "agent_run_count": runs_count,
+            "latest_event": (
+                {
+                    "event_type": latest.event_type,
+                    "message": latest.message,
+                    "severity": latest.severity,
+                    "created_at": latest.created_at.isoformat() if latest.created_at else None,
+                }
+                if latest is not None
+                else None
+            ),
+        })
+    return result
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)

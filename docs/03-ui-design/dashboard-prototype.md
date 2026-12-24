@@ -6,11 +6,19 @@
 
 ## 页面结构
 
-### 1. 项目列表（`#/`）
+### 1. 项目总览（`#/`）
 
-- 项目表格：ID / 名称 / 状态徽章 / 优先级 / 客户 / 创建时间 / 进入仪表盘
-- 顶部内联表单：输入项目名称 → 新建项目（POST /projects）
-- 截图：`artifacts/screenshots/development/v04-project-list.png`
+卡片网格布局（`auto-fill minmax(340px, 1fr)`），每张项目卡片显示：
+
+- 顶部：项目名 + 状态徽章
+- 元信息行：ID / 客户 / 技术类型 / 优先级
+- 阶段进度条：按当前阶段在 11 个阶段中的位置填充，右侧显示阶段名
+- 统计行：任务 已完成/总数 · 失败数 · 产物数 · Agent 执行数
+- 最新事件：事件类型 + 消息（无事件显示「暂无事件」）
+- 底部：创建时间 + 「查看仪表盘 →」
+
+顶部内联表单：输入项目名称 → 新建项目（POST /projects）。数据来源：`GET /projects/overview`。
+截图：`artifacts/screenshots/development/v04-project-list.png`
 
 ### 2. 项目仪表盘（`#/projects/{id}`）
 

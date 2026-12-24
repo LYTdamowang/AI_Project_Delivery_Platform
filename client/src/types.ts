@@ -15,6 +15,28 @@ export interface Project {
   completed_at: string | null;
 }
 
+export interface ProjectOverview {
+  id: number;
+  name: string;
+  description: string | null;
+  customer: string | null;
+  status: string;
+  priority: string;
+  technology_type: string | null;
+  created_at: string | null;
+  task_total: number;
+  task_completed: number;
+  task_failed: number;
+  artifact_count: number;
+  agent_run_count: number;
+  latest_event: {
+    event_type: string;
+    message: string | null;
+    severity: string;
+    created_at: string | null;
+  } | null;
+}
+
 export interface ArtifactItem {
   id: number;
   document_type: string;

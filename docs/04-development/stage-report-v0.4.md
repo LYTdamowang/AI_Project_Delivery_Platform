@@ -102,3 +102,15 @@ V0.4-03（实时事件 WebSocket/SSE）、V0.4-04（暂停/恢复）待下一批
 ### 验收状态
 
 V0.4-03 ✅、V0.4-04 ✅ 完成。**V0.4 全部完成。**
+
+---
+
+## 追加：首页重设计 — 项目卡片总览（2026-12-24，用户反馈）
+
+用户反馈：首页信息太少、不需要一大长排项目列表。重新设计为卡片网格：
+
+- 后端 `GET /projects/overview`：每个项目聚合 task_total / task_completed / task_failed /
+  artifact_count / agent_run_count / latest_event
+- 前端 `ProjectList` 改为卡片网格：状态徽章、元信息、阶段进度条、统计行、最新事件、创建时间
+- 测试：`test_v04_dashboard.py` 新增 `TestProjectsOverview`（共 6 用例），全量 129/129 通过
+- 截图：`v04-project-list.png` 改为视口截图（dev 库累积测试项目时避免超长图）
