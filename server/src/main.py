@@ -12,9 +12,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import settings
-from core.database import init_db
+from core.database import init_db, SessionLocal
 from api import router as api_router
 from services.codex_settings import CodexSettingsService
+from services.workspace_sync import sync_workspaces
 
 
 @asynccontextmanager
@@ -32,6 +33,10 @@ async def lifespan(app: FastAPI):
 
     # 加载本地覆盖的 Codex 设置（如 data/runtime_settings.json 存在）
     CodexSettingsService().load_overrides()
+
+    # 启动时自动同步 workspaces/ 下未登记的工作区目录
+    with SessionLocal() as db:
+        sync_workspaces(db)
 
     yield
 

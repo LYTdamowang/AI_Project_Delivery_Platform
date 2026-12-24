@@ -19,6 +19,7 @@ from services.workflow_engine import (
     WorkflowEngine,
 )
 from services.workspace_init import WorkspaceInitService
+from services.workspace_sync import sync_workspaces
 from services.worktree import WorktreeError, WorktreeManager
 
 router = APIRouter()
@@ -92,6 +93,9 @@ def projects_overview(
     db: Session = Depends(get_db),
 ):
     """项目总览（V0.4 首页卡片用，分页）：每个项目聚合任务/产物/执行统计与最新事件"""
+    # 自动同步：workspaces/ 下手动创建/复制的受管工作区目录自动登记为项目
+    sync_workspaces(db)
+
     page = max(1, page)
     page_size = max(1, min(page_size, 50))
     total = db.query(Project).count()

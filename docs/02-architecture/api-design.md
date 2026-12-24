@@ -152,6 +152,8 @@
 | GET | `/artifacts/{id}/download` | 下载产物源文件（attachment，前端「下载源文件」按钮）✅ 已实现 |
 | WS | `/ws/events` | WebSocket 事件流（`?project_id=&after_id=`）✅ 已实现 |
 | GET | `/stream/events` | SSE 事件流（`?project_id=&after_id=&once=`）✅ 已实现 |
+| GET | `/workspaces/unregistered` | 列出 workspaces/ 下未登记为项目的文件夹（诊断用）✅ 已实现 |
+| POST | `/workspaces/import` | 手动把文件夹导入为项目（自动同步已覆盖常规场景）✅ 已实现 |
 | GET | `/settings/codex` | 获取 Codex 账号/执行器配置 + CLI 登录状态（不含 api_key 原文）✅ 已实现 |
 | PATCH | `/settings/codex` | 更新认证方式 / CLI 路径 / 并发上限 / API Key（可选后备）✅ 已实现 |
 

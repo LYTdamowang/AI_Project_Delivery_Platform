@@ -203,3 +203,21 @@ V0.4-03 ✅、V0.4-04 ✅ 完成。**V0.4 全部完成。**
 - 产物卡片点击 → 产物详情抽屉（查看器 + 下载源文件）
 - 最近事件栏只显示最近 8 条，「查看全部」→ 抽屉展示全部事件（`fetchEvents` 调 `/events?limit=100`）
 - 截图更新：`v04-dashboard.png`（限高滚动 + 查看全部）、`v04-artifact-viewer.png`（抽屉形式）
+
+---
+
+## 追加：工作区自动同步（2026-12-24，用户反馈）
+
+用户反馈：手动在 workspaces/ 下新建的文件夹没有出现在平台（workspaces 目录数量与前端对不上）。
+
+- 原因：平台以数据库 `projects` 表为数据源，`workspaces/` 只是文件目录；手动建目录不会自动登记。
+  另外有 3 个测试残留空壳目录（62_probe / 68_v0_4 / 69_v0_4，只剩 .git）已清理。
+- 方案（按用户意见：自动比手动更和谐）：
+  - `services/workspace_sync.py`：`sync_workspaces(db)` 扫描 workspaces/，
+    **所有可见目录（除点开头的隐藏目录，如 .worktrees）都自动登记为项目**，幂等；
+    写 `project.created` + `workspace.imported` 事件
+  - 触发点：`GET /projects/overview`（首页加载）与 `main.py` lifespan（服务启动）
+  - 新增 `api/workspace.py`：`GET /workspaces/unregistered`、`POST /workspaces/import`（诊断/手动兜底）
+  - 前端不显示手动导入入口（自动同步覆盖）
+- 测试：`tests/test_v04_workspaces.py` 7 用例（任意目录登记 / 跳过隐藏目录 / 幂等 / 手动导入与路径穿越校验）
+- 全量 148/148 通过

@@ -94,6 +94,15 @@ workspaces/
 
 ---
 
+## 6.1 工作区自动同步
+
+`workspaces/` 下所有可见目录（除点开头的隐藏目录外）都自动登记为项目：
+平台在首页加载（`GET /projects/overview`）与服务启动时扫描 `workspaces/`，
+把未登记的目录自动创建 Project 记录（`workspace_sync.sync_workspaces`，幂等）。
+点开头的隐藏目录（如 `workspaces/.worktrees`）属于平台内部目录，不登记为项目。
+
+---
+
 ## 7. 待决事项
 
 | 编号 | 问题 | 状态 |
