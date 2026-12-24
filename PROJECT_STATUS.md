@@ -66,6 +66,8 @@
 | V0.4-03 | 实时事件（WebSocket / SSE） | ✅ | [stream.py](server/src/api/stream.py) · [ProjectDashboard.tsx](client/src/pages/ProjectDashboard.tsx) |
 | V0.4-04 | 暂停 / 恢复操作 | ✅ | [task.py](server/src/api/task.py) · [agent.py](server/src/api/agent.py) |
 | V0.4-05 | 前端截图存档 | ✅ | [v04-dashboard.png](artifacts/screenshots/development/v04-dashboard.png) · [v04-artifact-viewer.png](artifacts/screenshots/development/v04-artifact-viewer.png) |
+| V0.4-06 | 项目详情页重设计（任务/产物主操作区） | ✅ | [ProjectDashboard.tsx](client/src/pages/ProjectDashboard.tsx) |
+| V0.4-07 | Codex 设置页 + `/settings/codex` API | ✅ | [codex_settings.py](server/src/services/codex_settings.py) · [SettingsPage.tsx](client/src/pages/SettingsPage.tsx) |
 
 ---
 

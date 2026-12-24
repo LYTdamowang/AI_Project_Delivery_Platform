@@ -70,11 +70,17 @@ def main() -> int:
         page.wait_for_timeout(800)
         page.screenshot(path=str(OUT_DIR / "v04-dashboard.png"), full_page=True)
 
-        # 3. 文档产物浏览（点击第一个产物 → 渲染 Markdown）
-        page.click("table.table tbody tr.clickable")
+        # 3. 文档产物浏览（点击第一个产物卡片 → 渲染 Markdown）
+        page.click(".artifact-card")
         page.wait_for_selector(".artifact-viewer .markdown", timeout=10000)
         page.wait_for_timeout(300)
         page.screenshot(path=str(OUT_DIR / "v04-artifact-viewer.png"), full_page=True)
+
+        # 4. Codex 设置页
+        page.goto(f"{WEB}/#/settings", wait_until="domcontentloaded")
+        page.wait_for_selector(".settings-form", timeout=10000)
+        page.wait_for_timeout(500)
+        page.screenshot(path=str(OUT_DIR / "v04-settings.png"), full_page=True)
 
         browser.close()
 

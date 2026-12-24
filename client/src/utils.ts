@@ -32,3 +32,30 @@ export function formatTime(iso: string | null): string {
   const d = new Date(iso.endsWith('Z') ? iso : `${iso}Z`);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
 }
+
+export const TASK_STATUS_LABELS: Record<string, string> = {
+  pending: '待执行',
+  running: '执行中',
+  completed: '已完成',
+  failed: '失败',
+  paused: '已暂停',
+  cancelled: '已取消',
+};
+
+export const TASK_TYPES: { value: string; label: string }[] = [
+  { value: 'requirement_analysis', label: '需求分析' },
+  { value: 'design', label: '技术方案' },
+  { value: 'prototype', label: '原型' },
+  { value: 'development', label: '开发' },
+  { value: 'testing', label: '测试' },
+  { value: 'documentation', label: '文档' },
+];
+
+export const DOCUMENT_TYPES: { value: string; label: string }[] = [
+  { value: 'requirements', label: '需求文档' },
+  { value: 'architecture', label: '架构文档' },
+  { value: 'design', label: '设计文档' },
+  { value: 'test_report', label: '测试报告' },
+  { value: 'delivery', label: '交付文档' },
+  { value: 'demo', label: 'Demo' },
+];

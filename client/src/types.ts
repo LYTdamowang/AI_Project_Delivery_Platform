@@ -102,3 +102,16 @@ export interface ArtifactContent {
   exists: boolean;
   content: string | null;
 }
+
+export interface CodexSettings {
+  auth_mode: string;
+  cli_path: string;
+  max_concurrency: number;
+  api_key_configured: boolean;
+  executor: string;
+  status: {
+    installed: boolean;
+    authenticated: boolean;
+    message: string;
+  };
+}

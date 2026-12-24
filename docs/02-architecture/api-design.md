@@ -151,6 +151,8 @@
 | GET | `/artifacts/{id}/content` | 获取产物文件内容（Markdown 渲染用）✅ 已实现 |
 | WS | `/ws/events` | WebSocket 事件流（`?project_id=&after_id=`）✅ 已实现 |
 | GET | `/stream/events` | SSE 事件流（`?project_id=&after_id=&once=`）✅ 已实现 |
+| GET | `/settings/codex` | 获取 Codex 账号/执行器配置 + CLI 登录状态（不含 api_key 原文）✅ 已实现 |
+| PATCH | `/settings/codex` | 更新认证方式 / CLI 路径 / 并发上限 / API Key（可选后备）✅ 已实现 |
 
 ### V0.5 — 交付
 

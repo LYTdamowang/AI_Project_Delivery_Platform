@@ -123,3 +123,28 @@ V0.4-03 ✅、V0.4-04 ✅ 完成。**V0.4 全部完成。**
   `{total, page, page_size, total_pages, items}`
 - 前端首页：每页 4 个卡片，底部「上一页 / 第 x/y 页 · 共 n 个项目 / 下一页」分页控件；卡片增加描述行
 - 测试：`test_overview_pagination`（5 个项目 → 2 页，4+1），全量 130/130 通过
+
+---
+
+## 追加：项目详情页重设计 + Codex 设置页（2026-12-24，用户反馈）
+
+### 1. 项目详情页（仪表盘）重设计
+
+- 两栏布局：左侧主操作区 = **任务** + **文档与产物**，右侧 = 最近事件（实时）
+- 任务区：新增「新建任务」内联表单（名称 + 类型下拉）→ `POST /tasks`；
+  任务项卡片显示名称/#ID/task_type/状态徽章，按状态显示 暂停/恢复/取消 按钮
+- 文档与产物区：新增「+ 登记产物」表单（类型/名称/路径/阶段）→ `POST /artifacts`；
+  产物改为卡片网格，点击打开 Markdown 查看器
+- 修复侧栏事件时间线窄列文字竖排问题（纵向堆叠样式）
+
+### 2. Codex 账号设置（此前缺失，用户反馈）
+
+- 后端 `services/codex_settings.py`：`CodexSettingsService`
+  - 读写本地覆盖文件 `server/data/runtime_settings.json`（gitignore），启动时 `load_overrides()` 应用到 settings
+  - 字段：auth_mode（chatgpt / api_key）、cli_path、max_concurrency（1~20）、api_key（不返回原文）
+  - `check_cli_status()`：检测 codex CLI 是否安装、`codex login status` 是否已登录（TODO TBD-04 核实）
+- `api/codex_settings.py`：`GET /settings/codex`、`PATCH /settings/codex`
+- 前端：新增「Codex 设置」页（`#/settings`）+ 顶部导航链接；展示状态卡片与配置表单，
+  说明「Plus 账号在终端 codex login，平台只复用登录态」
+- 测试：`tests/test_v04_codex_settings.py` 9 用例；全量 139/139 通过
+- 截图：新增 `v04-settings.png`，更新 `v04-dashboard.png` / `v04-project-list.png`

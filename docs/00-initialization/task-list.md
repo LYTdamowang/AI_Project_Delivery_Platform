@@ -50,6 +50,8 @@
 | V0.4-03 | 实时事件（WebSocket / SSE） | FR-09 | ☑ |
 | V0.4-04 | 暂停 / 恢复操作 | FR-09 | ☑ |
 | V0.4-05 | 前端截图存档（artifacts/screenshots/development/v04-*.png） | AGENTS.md | ☑ |
+| V0.4-06 | 项目详情页重设计（任务/文档产物为主操作区） | FR-09 | ☑ |
+| V0.4-07 | Codex 设置页 + `/settings/codex` API | FR-03 | ☑ |
 
 ## 后续版本
 

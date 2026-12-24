@@ -1,9 +1,22 @@
-import { useEffect, useState } from 'react';
-import { cancelTask, fetchProjectStatus, pauseTask, resumeTask } from '../api';
+import { FormEvent, useEffect, useState } from 'react';
+import {
+  cancelTask,
+  createArtifact,
+  createTask,
+  fetchProjectStatus,
+  pauseTask,
+  resumeTask,
+} from '../api';
 import type { ArtifactItem, EventItem, ProjectStatus, TaskItem } from '../types';
 import ArtifactViewer from '../components/ArtifactViewer';
 import EventTimeline from '../components/EventTimeline';
-import { STAGES, STATUS_LABELS } from '../utils';
+import {
+  DOCUMENT_TYPES,
+  STAGES,
+  STATUS_LABELS,
+  TASK_STATUS_LABELS,
+  TASK_TYPES,
+} from '../utils';
 
 function stageClass(stageKey: string, current: string): string {
   if (current === 'cancelled') return 'stage-pending';
@@ -19,6 +32,17 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const [error, setError] = useState('');
   const [selectedArtifact, setSelectedArtifact] = useState<ArtifactItem | null>(null);
   const [liveEvents, setLiveEvents] = useState<EventItem[]>([]);
+
+  // 新建任务表单
+  const [taskName, setTaskName] = useState('');
+  const [taskType, setTaskType] = useState('development');
+
+  // 登记产物表单
+  const [showArtifactForm, setShowArtifactForm] = useState(false);
+  const [docType, setDocType] = useState('requirements');
+  const [docName, setDocName] = useState('');
+  const [docPath, setDocPath] = useState('');
+  const [docStage, setDocStage] = useState('');
 
   const load = () => {
     fetchProjectStatus(projectId)
@@ -60,7 +84,38 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     }
   };
 
-  if (error) return <div className="error">{error}</div>;
+  const onCreateTask = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!taskName.trim()) return;
+    try {
+      await createTask(projectId, { name: taskName.trim(), task_type: taskType });
+      setTaskName('');
+      load();
+    } catch (err) {
+      setError(String(err));
+    }
+  };
+
+  const onCreateArtifact = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!docName.trim() || !docPath.trim()) return;
+    try {
+      await createArtifact(projectId, {
+        document_type: docType,
+        document_name: docName.trim(),
+        file_path: docPath.trim(),
+        stage: docStage || undefined,
+      });
+      setDocName('');
+      setDocPath('');
+      setShowArtifactForm(false);
+      load();
+    } catch (err) {
+      setError(String(err));
+    }
+  };
+
+  if (error && !status) return <div className="error">{error}</div>;
   if (!status) return <p>加载中…</p>;
 
   const { project, tasks, task_list, agent_runs, artifacts, recent_events } = status;
@@ -72,7 +127,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
 
   return (
     <div>
-      <a href="#/" className="back">← 返回项目列表</a>
+      <a href="#/" className="back">← 返回项目总览</a>
 
       <div className="dashboard-header">
         <h2>{project.name}</h2>
@@ -85,6 +140,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
         项目 ID: {project.id} · 技术类型: {project.technology_type ?? '未设置'} · 工作区:{' '}
         {project.project_path ?? '—'}
       </p>
+      {error && <div className="error">{error}</div>}
 
       <section>
         <h3>阶段进度</h3>
@@ -116,87 +172,127 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
         </div>
       </section>
 
-      <section>
-        <h3>任务</h3>
-        {task_list.length === 0 ? (
-          <p className="muted">暂无任务</p>
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>名称</th>
-                <th>类型</th>
-                <th>状态</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {task_list.map((t: TaskItem) => (
-                <tr key={t.id}>
-                  <td>{t.id}</td>
-                  <td>{t.name}</td>
-                  <td>{t.task_type}</td>
-                  <td>{t.status}</td>
-                  <td className="actions">
-                    {(t.status === 'pending' || t.status === 'running') && (
-                      <button onClick={() => runTaskAction(pauseTask, t.id)}>暂停</button>
-                    )}
-                    {t.status === 'paused' && (
-                      <button onClick={() => runTaskAction(resumeTask, t.id)}>恢复</button>
-                    )}
-                    {t.status !== 'completed' && t.status !== 'cancelled' && (
-                      <button onClick={() => runTaskAction(cancelTask, t.id)}>取消</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+      <div className="dashboard-grid">
+        <div className="dashboard-main">
+          {/* 任务：主操作区 */}
+          <section className="panel">
+            <div className="panel-header">
+              <h3>任务</h3>
+              <form onSubmit={onCreateTask} className="inline-form">
+                <input
+                  value={taskName}
+                  onChange={(e) => setTaskName(e.target.value)}
+                  placeholder="新任务名称"
+                />
+                <select value={taskType} onChange={(e) => setTaskType(e.target.value)}>
+                  {TASK_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+                <button type="submit">添加任务</button>
+              </form>
+            </div>
+            {task_list.length === 0 ? (
+              <p className="muted">暂无任务，用右上角表单添加</p>
+            ) : (
+              <div className="task-list">
+                {task_list.map((t: TaskItem) => (
+                  <div key={t.id} className="task-item">
+                    <div className="task-info">
+                      <div className="task-name">{t.name}</div>
+                      <div className="task-meta">
+                        <span>#{t.id}</span>
+                        <span>{t.task_type}</span>
+                      </div>
+                    </div>
+                    <span className={`task-status task-status-${t.status}`}>
+                      {TASK_STATUS_LABELS[t.status] ?? t.status}
+                    </span>
+                    <div className="task-actions">
+                      {(t.status === 'pending' || t.status === 'running') && (
+                        <button onClick={() => runTaskAction(pauseTask, t.id)}>暂停</button>
+                      )}
+                      {t.status === 'paused' && (
+                        <button onClick={() => runTaskAction(resumeTask, t.id)}>恢复</button>
+                      )}
+                      {t.status !== 'completed' && t.status !== 'cancelled' && (
+                        <button onClick={() => runTaskAction(cancelTask, t.id)}>取消</button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
-      <section>
-        <h3>文档与产物</h3>
-        {artifacts.length === 0 ? (
-          <p className="muted">暂无产物</p>
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>类型</th>
-                <th>名称</th>
-                <th>路径</th>
-                <th>阶段</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {artifacts.map((a) => (
-                <tr
-                  key={a.id}
-                  className={selectedArtifact?.id === a.id ? 'clickable selected' : 'clickable'}
-                  onClick={() => setSelectedArtifact(a)}
-                >
-                  <td>{a.document_type}</td>
-                  <td>{a.document_name}</td>
-                  <td>{a.file_path}</td>
-                  <td>{a.stage ?? '—'}</td>
-                  <td>查看</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {selectedArtifact && (
-          <ArtifactViewer artifact={selectedArtifact} onClose={() => setSelectedArtifact(null)} />
-        )}
-      </section>
+          {/* 文档与产物：主操作区 */}
+          <section className="panel">
+            <div className="panel-header">
+              <h3>文档与产物</h3>
+              <button onClick={() => setShowArtifactForm((v) => !v)}>
+                {showArtifactForm ? '收起' : '+ 登记产物'}
+              </button>
+            </div>
+            {showArtifactForm && (
+              <form onSubmit={onCreateArtifact} className="artifact-form">
+                <select value={docType} onChange={(e) => setDocType(e.target.value)}>
+                  {DOCUMENT_TYPES.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={docName}
+                  onChange={(e) => setDocName(e.target.value)}
+                  placeholder="文档名称"
+                />
+                <input
+                  value={docPath}
+                  onChange={(e) => setDocPath(e.target.value)}
+                  placeholder="文件路径（相对项目工作区，如 docs/req.md）"
+                />
+                <input
+                  value={docStage}
+                  onChange={(e) => setDocStage(e.target.value)}
+                  placeholder="阶段（可选）"
+                />
+                <button type="submit">登记</button>
+              </form>
+            )}
+            {artifacts.length === 0 ? (
+              <p className="muted">暂无产物，点「+ 登记产物」添加</p>
+            ) : (
+              <div className="artifact-grid">
+                {artifacts.map((a) => (
+                  <div
+                    key={a.id}
+                    className={`artifact-card${selectedArtifact?.id === a.id ? ' selected' : ''}`}
+                    onClick={() => setSelectedArtifact(a)}
+                  >
+                    <div className="artifact-type">{a.document_type}</div>
+                    <div className="artifact-name">{a.document_name}</div>
+                    <div className="artifact-path">{a.file_path}</div>
+                    {a.stage && <div className="artifact-stage">阶段: {a.stage}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+            {selectedArtifact && (
+              <ArtifactViewer artifact={selectedArtifact} onClose={() => setSelectedArtifact(null)} />
+            )}
+          </section>
+        </div>
 
-      <section>
-        <h3>最近事件</h3>
-        <EventTimeline events={events} />
-      </section>
+        <aside className="dashboard-side">
+          <section className="panel">
+            <h3>最近事件</h3>
+            <EventTimeline events={events} />
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }
