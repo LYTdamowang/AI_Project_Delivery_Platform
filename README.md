@@ -75,4 +75,22 @@ npm start
 
 ## 配置
 
-平台需要配置 Codex API 密钥和执行环境路径。参考 `config.example.yaml` 创建配置文件。
+默认通过 ChatGPT Plus 账号驱动 Codex（无需 API Key）。在本机执行 `codex login` 登录后，平台会自动复用该登录态。如需使用 API Key 方式，在 `server/.env` 中设置 `codex_auth_mode=api_key` 和 `codex_api_key=...`。参考 `config.example.yaml` 了解完整配置项。
+
+## 快速开始（后端）
+
+```bash
+cd server
+python -m venv .venv
+.venv\Scripts\activate        # Windows
+pip install -r requirements.txt
+
+# 运行服务
+cd src
+uvicorn main:app --reload
+
+# 运行测试
+cd ..
+PYTHONPATH=src pytest tests/ -v
+```
+
