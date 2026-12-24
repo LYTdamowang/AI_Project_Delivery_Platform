@@ -1,7 +1,14 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { createProject, fetchProjectsOverview } from '../api';
 import type { OverviewPage } from '../types';
-import { formatTime, STAGES, STATUS_LABELS, statusTone } from '../utils';
+import {
+  eventTypeLabel,
+  formatTime,
+  STAGES,
+  STATUS_LABELS,
+  statusTone,
+  technologyTypeLabel,
+} from '../utils';
 
 const PAGE_SIZE = 4;
 
@@ -102,7 +109,9 @@ export default function ProjectList() {
                 <div className="card-meta">
                   <span className="meta-chip">#{p.id}</span>
                   {p.technology_type && (
-                    <span className="meta-chip accent">{p.technology_type}</span>
+                    <span className="meta-chip accent">
+                      {technologyTypeLabel(p.technology_type)}
+                    </span>
                   )}
                   <span className={`meta-chip priority-${p.priority}`}>
                     优先级 {PRIORITY_LABELS[p.priority] ?? p.priority}
@@ -152,7 +161,9 @@ export default function ProjectList() {
                   {p.latest_event ? (
                     <>
                       <span className={`severity-dot severity-${p.latest_event.severity}`} />
-                      <span className="event-type">{p.latest_event.event_type}</span>
+                      <span className="event-type" title={p.latest_event.event_type}>
+                        {eventTypeLabel(p.latest_event.event_type)}
+                      </span>
                       <span className="event-message">{p.latest_event.message}</span>
                       <span className="event-time time-chip">{formatTime(p.latest_event.created_at)}</span>
                     </>

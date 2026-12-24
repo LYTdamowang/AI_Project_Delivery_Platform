@@ -108,6 +108,18 @@
   - 工作区路径（mono）颜色从 muted 提升为 ink-2
 - 「← 返回项目总览」从纯文本链接改为次级按钮（`.btn.btn-secondary.btn-sm`）
 
+## 英文枚举中文化（2026-12-24 补充）
+
+前端展示的枚举值统一映射为中文（原始值保留在 `title` 悬浮提示里，`utils.ts` 提供映射函数）：
+
+- 事件类型：`workspace.initialized` → 工作区初始化、`project.created` → 项目创建、`task.paused` → 任务暂停 等 40+ 项
+- 任务类型：`development` → 开发、`requirement_analysis` → 需求分析 等
+- 文档类型徽章：`REQUIREMENTS` → 需求文档、`ARCHITECTURE` → 架构文档、`TEST_REPORT` → 测试报告、`DELIVERY` → 交付文档、`DEMO` → Demo
+- 阶段：`design` → 技术方案、`testing` → 测试、`delivering` → 交付 等
+- 技术类型：`web` → Web 应用、`backend` → 后端服务、`mobile` → 移动端、`ai` → AI Agent
+- 执行器：`cli` → Codex CLI、`sdk` → Codex SDK、`mock` → Mock 执行器
+- 未映射的值原样显示（不丢信息）
+
 ## 后续（V0.4 剩余）
 
 - 实时事件（WebSocket / SSE）

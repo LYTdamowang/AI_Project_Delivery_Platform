@@ -18,8 +18,12 @@ import {
   STATUS_LABELS,
   TASK_STATUS_LABELS,
   TASK_TYPES,
+  documentTypeLabel,
   formatTime,
+  stageLabel,
   statusTone,
+  taskTypeLabel,
+  technologyTypeLabel,
 } from '../utils';
 
 function stageClass(stageKey: string, current: string): string {
@@ -160,7 +164,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
       </div>
       <div className="dashboard-sub">
         <span>项目 ID {project.id}</span>
-        <span>技术类型 {project.technology_type ?? '未设置'}</span>
+        <span>技术类型 {technologyTypeLabel(project.technology_type)}</span>
         <span>创建于 <span className="time-chip">{formatTime(project.created_at)}</span></span>
         <span>更新于 <span className="time-chip">{formatTime(project.updated_at)}</span></span>
         <span>工作区 <span className="mono">{project.project_path ?? '—'}</span></span>
@@ -229,7 +233,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                       <div className="task-name">{t.name}</div>
                       <div className="task-meta">
                         <span>#{t.id}</span>
-                        <span>{t.task_type}</span>
+                        <span>{taskTypeLabel(t.task_type)}</span>
                         <span>创建于 <span className="time-chip">{formatTime(t.created_at)}</span></span>
                       </div>
                     </div>
@@ -317,11 +321,11 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                     onClick={() => setSelectedArtifact(a)}
                   >
                     <div className={`doc-type doc-type-${a.document_type}`}>
-                      {a.document_type}
+                      {documentTypeLabel(a.document_type)}
                     </div>
                     <div className="artifact-name">{a.document_name}</div>
                     <div className="artifact-path">{a.file_path}</div>
-                    {a.stage && <div className="artifact-stage">阶段: {a.stage}</div>}
+                    {a.stage && <div className="artifact-stage">阶段: {stageLabel(a.stage)}</div>}
                     <div className="artifact-time">
                       登记于 <span className="time-chip">{formatTime(a.created_at)}</span>
                     </div>
@@ -361,7 +365,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             <div className="detail-label">ID</div>
             <div>#{selectedTask.id}</div>
             <div className="detail-label">类型</div>
-            <div>{selectedTask.task_type}</div>
+            <div>{taskTypeLabel(selectedTask.task_type)}</div>
             <div className="detail-label">状态</div>
             <div>
               <span className={`task-status task-status-${selectedTask.status}`}>

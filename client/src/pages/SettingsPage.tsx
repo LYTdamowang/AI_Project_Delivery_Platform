@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { fetchCodexSettings, updateCodexSettings } from '../api';
 import type { CodexSettings } from '../types';
+import { executorLabel } from '../utils';
 
 export default function SettingsPage() {
   const [data, setData] = useState<CodexSettings | null>(null);
@@ -96,7 +97,7 @@ export default function SettingsPage() {
           </div>
           <div className="status-item">
             <div className="status-label">执行器</div>
-            <div>{data.executor}</div>
+            <div>{executorLabel(data.executor)}</div>
           </div>
           <div className="status-item">
             <div className="status-label">API Key</div>

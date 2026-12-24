@@ -248,3 +248,10 @@ V0.4-03 ✅、V0.4-04 ✅ 完成。**V0.4 全部完成。**
 
 用户反馈：时间用蓝色背景太疲劳、页面蓝色过多。改为中性暖灰 chip（`--neutral-soft` 背景 + `--gridline` 描边 +
 深色文字），时间值以「更新于/创建于/登记于 + 灰色时间块」形式呈现；截图已更新。
+
+### 追加：英文枚举中文化（2026-12-24，用户反馈）
+
+- `utils.ts` 新增映射：`eventTypeLabel`（40+ 事件类型）、`taskTypeLabel`、`documentTypeLabel`、
+  `stageLabel`、`technologyTypeLabel`、`executorLabel`；未映射值原样返回
+- 事件时间线/卡片事件、任务类型、文档类型徽章、阶段、技术类型、执行器均改为中文显示，原始值放 `title`
+- 截图更新；前端构建通过
