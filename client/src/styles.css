@@ -296,3 +296,19 @@ button:hover {
 .severity-warning .event-type {
   color: #b45309;
 }
+
+.live-dot {
+  font-size: 12px;
+  color: #16a34a;
+  margin-left: auto;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+}
+
+.actions button {
+  padding: 3px 10px;
+  font-size: 12px;
+}

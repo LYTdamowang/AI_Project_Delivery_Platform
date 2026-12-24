@@ -47,8 +47,8 @@
 |------|------|----------|------|
 | V0.4-01 | 后端仪表盘接口（GET /projects/{id}/status）+ 产物内容读取（GET /artifacts/{id}/content） | FR-09 | ☑ |
 | V0.4-02 | React 前端：项目列表 + 项目仪表盘 + 文档产物浏览（Markdown 渲染） | FR-09 | ☑ |
-| V0.4-03 | 实时事件（WebSocket / SSE） | FR-09 | ☐ |
-| V0.4-04 | 暂停 / 恢复操作 | FR-09 | ☐ |
+| V0.4-03 | 实时事件（WebSocket / SSE） | FR-09 | ☑ |
+| V0.4-04 | 暂停 / 恢复操作 | FR-09 | ☑ |
 | V0.4-05 | 前端截图存档（artifacts/screenshots/development/v04-*.png） | AGENTS.md | ☑ |
 
 ## 后续版本

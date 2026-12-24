@@ -35,6 +35,14 @@ export interface EventItem {
   created_at: string | null;
 }
 
+export interface TaskItem {
+  id: number;
+  name: string;
+  task_type: string;
+  status: string;
+  priority: number;
+}
+
 export interface ProjectStatus {
   project: Project;
   tasks: {
@@ -44,6 +52,7 @@ export interface ProjectStatus {
     completed: number;
     failed: number;
   };
+  task_list: TaskItem[];
   agent_runs: {
     total: number;
     running: number;

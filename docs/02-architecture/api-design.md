@@ -121,10 +121,12 @@
 | POST | `/projects/{id}/tasks/{task_id}/pr/review` | 评审任务 PR（`?approved=true/false`，通过则合并）|
 | POST | `/templates/seed-demo` | 导入 demo 模板（OPEN-01 前占位，幂等）|
 | GET | `/templates/match` | 模板匹配（`?technology_type=&language=&framework=`）|
-| POST | `/tasks/{id}/cancel` | 取消任务（V0.2 后续）|
-| POST | `/agents/{id}/cancel` | 取消 AgentRun（V0.2 后续）|
-| POST | `/agents/{id}/resume` | 恢复暂停的 AgentRun（V0.2 后续）|
-| GET | `/projects/{id}/dag` | 获取任务 DAG 结构（V0.2 后续，用于前端可视化）|
+| POST | `/tasks/{id}/cancel` | 取消任务（V0.4-04 已实现）|
+| POST | `/tasks/{id}/pause` | 暂停任务（V0.4-04 已实现）|
+| POST | `/tasks/{id}/resume` | 恢复暂停的任务（V0.4-04 已实现）|
+| POST | `/agents/{id}/cancel` | 取消 AgentRun（V0.4-04 已实现）|
+| POST | `/agents/{id}/resume` | 恢复暂停的 AgentRun（待实现）|
+| GET | `/projects/{id}/dag` | 获取任务 DAG 结构（待实现，用于前端可视化）|
 
 ### V0.3 — 技术栈适配
 
@@ -146,8 +148,8 @@
 |------|------|------|
 | GET | `/projects/{id}/status` | 项目仪表盘数据（项目信息 + 统计 + 产物 + 最近事件）✅ 已实现 |
 | GET | `/artifacts/{id}/content` | 获取产物文件内容（Markdown 渲染用）✅ 已实现 |
-| WS | `/ws/events` | WebSocket 事件流（`?project_id=`，待实现）|
-| GET | `/stream/events` | SSE 事件流（`?project_id=`，待实现）|
+| WS | `/ws/events` | WebSocket 事件流（`?project_id=&after_id=`）✅ 已实现 |
+| GET | `/stream/events` | SSE 事件流（`?project_id=&after_id=&once=`）✅ 已实现 |
 
 ### V0.5 — 交付
 

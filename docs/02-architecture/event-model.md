@@ -22,6 +22,9 @@
 | `task.completed` | 任务完成 | info | task |
 | `task.failed` | 任务失败 | error | task |
 | `task.circuit_broken` | 任务触发熔断，转人工介入 | error | task |
+| `task.paused` | 任务暂停 | info | task |
+| `task.resumed` | 任务恢复 | info | task |
+| `task.cancelled` | 任务取消 | info | task |
 
 ### 1.2 Agent 执行事件
 
@@ -32,6 +35,7 @@
 | `agent.failed` | AgentRun 失败 | error | run |
 | `agent.retrying` | AgentRun 触发重试 | warning | run |
 | `agent.timeout` | AgentRun 超时 | warning | run |
+| `agent.cancelled` | AgentRun 被人工取消 | warning | run |
 | `tool.called` | Agent 调用工具（文件读写、命令执行等）| debug | run |
 | `command.executed` | 执行 shell 命令 | debug | run |
 | `file.changed` | 文件被创建/修改/删除 | debug | run |

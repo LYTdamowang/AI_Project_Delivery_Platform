@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { fetchProjectStatus } from '../api';
-import type { ArtifactItem, ProjectStatus } from '../types';
+import { cancelTask, fetchProjectStatus, pauseTask, resumeTask } from '../api';
+import type { ArtifactItem, EventItem, ProjectStatus, TaskItem } from '../types';
 import ArtifactViewer from '../components/ArtifactViewer';
 import EventTimeline from '../components/EventTimeline';
 import { STAGES, STATUS_LABELS } from '../utils';
@@ -18,19 +18,57 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const [status, setStatus] = useState<ProjectStatus | null>(null);
   const [error, setError] = useState('');
   const [selectedArtifact, setSelectedArtifact] = useState<ArtifactItem | null>(null);
+  const [liveEvents, setLiveEvents] = useState<EventItem[]>([]);
+
+  const load = () => {
+    fetchProjectStatus(projectId)
+      .then(setStatus)
+      .catch((e) => setError(String(e)));
+  };
 
   useEffect(() => {
     setStatus(null);
     setError('');
-    fetchProjectStatus(projectId)
-      .then(setStatus)
-      .catch((e) => setError(String(e)));
+    setLiveEvents([]);
+    load();
   }, [projectId]);
+
+  // 实时事件（SSE）：连接后只接收比当前最新事件更新的增量
+  useEffect(() => {
+    if (!status) return;
+    const maxId = status.recent_events.reduce((m, e) => Math.max(m, e.id), 0);
+    const es = new EventSource(`/api/v1/stream/events?project_id=${projectId}&after_id=${maxId}`);
+    es.onmessage = (ev) => {
+      try {
+        const item = JSON.parse(ev.data) as EventItem;
+        setLiveEvents((prev) =>
+          prev.some((x) => x.id === item.id) ? prev : [item, ...prev].slice(0, 50),
+        );
+      } catch {
+        /* 忽略非 JSON 消息 */
+      }
+    };
+    return () => es.close();
+  }, [projectId, status]);
+
+  const runTaskAction = async (action: (id: number) => Promise<unknown>, id: number) => {
+    try {
+      await action(id);
+      load();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
 
   if (error) return <div className="error">{error}</div>;
   if (!status) return <p>加载中…</p>;
 
-  const { project, tasks, agent_runs, artifacts, recent_events } = status;
+  const { project, tasks, task_list, agent_runs, artifacts, recent_events } = status;
+
+  // 合并初始事件与实时增量（按 id 去重）
+  const merged = new Map<number, EventItem>();
+  for (const e of [...liveEvents, ...recent_events]) merged.set(e.id, e);
+  const events = Array.from(merged.values()).sort((a, b) => b.id - a.id);
 
   return (
     <div>
@@ -41,6 +79,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
         <span className={`badge status-${project.status}`}>
           {STATUS_LABELS[project.status] ?? project.status}
         </span>
+        <span className="live-dot" title="实时事件已连接">● 实时</span>
       </div>
       <p className="muted">
         项目 ID: {project.id} · 技术类型: {project.technology_type ?? '未设置'} · 工作区:{' '}
@@ -75,6 +114,46 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
           <div className="stat-num">{agent_runs.total}</div>
           <div>Agent 执行</div>
         </div>
+      </section>
+
+      <section>
+        <h3>任务</h3>
+        {task_list.length === 0 ? (
+          <p className="muted">暂无任务</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>名称</th>
+                <th>类型</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {task_list.map((t: TaskItem) => (
+                <tr key={t.id}>
+                  <td>{t.id}</td>
+                  <td>{t.name}</td>
+                  <td>{t.task_type}</td>
+                  <td>{t.status}</td>
+                  <td className="actions">
+                    {(t.status === 'pending' || t.status === 'running') && (
+                      <button onClick={() => runTaskAction(pauseTask, t.id)}>暂停</button>
+                    )}
+                    {t.status === 'paused' && (
+                      <button onClick={() => runTaskAction(resumeTask, t.id)}>恢复</button>
+                    )}
+                    {t.status !== 'completed' && t.status !== 'cancelled' && (
+                      <button onClick={() => runTaskAction(cancelTask, t.id)}>取消</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
 
       <section>
@@ -116,7 +195,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
 
       <section>
         <h3>最近事件</h3>
-        <EventTimeline events={recent_events} />
+        <EventTimeline events={events} />
       </section>
     </div>
   );

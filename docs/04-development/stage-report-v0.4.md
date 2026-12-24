@@ -63,3 +63,42 @@
 
 V0.4-01（后端仪表盘接口）✅、V0.4-02（React 前端仪表盘与产物浏览）✅、V0.4-05（截图存档）✅。
 V0.4-03（实时事件 WebSocket/SSE）、V0.4-04（暂停/恢复）待下一批。
+
+---
+
+## 追加：V0.4-03 实时事件 & V0.4-04 暂停/恢复/取消（2026-12-24）
+
+### 执行内容
+
+1. **实时事件流**（V0.4-03）
+   - `api/stream.py`：
+     - `WS /api/v1/ws/events?project_id=&after_id=`：WebSocket 推送新增事件；同时监听 disconnect 防止循环挂起
+     - `GET /api/v1/stream/events?project_id=&after_id=&once=`：SSE 事件流（`once=true` 用于测试/一次性拉取）
+     - 按 `after_id` 轮询 events 表（0.5s 间隔），`expire_all()` 确保看到其他会话提交
+   - 前端 `ProjectDashboard`：用 `EventSource` 订阅 SSE，新事件实时插入时间线，头部显示「● 实时」标识
+2. **暂停 / 恢复 / 取消**（V0.4-04）
+   - `api/task.py`：`POST /tasks/{id}/pause`（pending/running → paused）、`/resume`（paused → pending）、`/cancel`（→ cancelled）；事件 `task.paused` / `task.resumed` / `task.cancelled`
+   - `api/agent.py`：`POST /agents/{id}/cancel`（pending/running/waiting → cancelled）；事件 `agent.cancelled`
+   - `schemas`：`TaskStatus` 增加 `cancelled`，`AgentRunStatus` 增加 `cancelled`
+   - `api/dashboard.py`：状态接口增加 `task_list`（id/name/task_type/status/priority）
+   - 前端仪表盘：新增「任务」表，按状态显示 暂停 / 恢复 / 取消 按钮
+   - 调度器不领取 paused 任务；恢复后下一轮 tick 正常调度（测试覆盖）
+3. 截图更新：`v04-dashboard.png`（新增任务表、实时标识）、`v04-project-list.png`、`v04-artifact-viewer.png`
+   截图脚本改用 `domcontentloaded`（SSE 长连接下 `networkidle` 不会满足）
+
+### 测试结果
+
+```
+128 passed, 2 warnings in 49.93s
+```
+
+新增 `tests/test_v04_realtime.py` 6 用例：SSE once 拉取、after_id 过滤、WS 推送、任务暂停/恢复/取消、暂停任务不被调度、AgentRun 取消。
+
+### 遇到的问题与修改记录
+
+- WebSocket 处理循环初版只发不收，客户端断开后服务端收不到 disconnect，TestClient 退出挂起（超时）；
+  改为并发监听 `ws.receive()` 的 disconnect 事件并设置 stop 标志后正常退出。
+
+### 验收状态
+
+V0.4-03 ✅、V0.4-04 ✅ 完成。**V0.4 全部完成。**

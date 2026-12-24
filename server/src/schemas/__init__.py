@@ -115,6 +115,7 @@ class TaskStatus(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
     PAUSED = "paused"
+    CANCELLED = "cancelled"
 
 
 class TaskType(str, Enum):
@@ -169,6 +170,7 @@ class AgentRunStatus(str, Enum):
     FAILED = "failed"
     TIMEOUT = "timeout"
     WAITING = "waiting"  # Plus 额度触达上限，等待恢复（不计失败，ADR-003）
+    CANCELLED = "cancelled"  # 人工取消
 
 
 class AgentType(str, Enum):

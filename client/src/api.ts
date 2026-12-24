@@ -34,3 +34,15 @@ export function fetchProjectStatus(projectId: number): Promise<ProjectStatus> {
 export function fetchArtifactContent(artifactId: number): Promise<ArtifactContent> {
   return request<ArtifactContent>(`${BASE}/artifacts/${artifactId}/content`);
 }
+
+export function pauseTask(taskId: number): Promise<unknown> {
+  return request(`${BASE}/tasks/${taskId}/pause`, { method: 'POST' });
+}
+
+export function resumeTask(taskId: number): Promise<unknown> {
+  return request(`${BASE}/tasks/${taskId}/resume`, { method: 'POST' });
+}
+
+export function cancelTask(taskId: number): Promise<unknown> {
+  return request(`${BASE}/tasks/${taskId}/cancel`, { method: 'POST' });
+}

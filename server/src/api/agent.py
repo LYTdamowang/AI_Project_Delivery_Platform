@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from models.database import AgentRun, Task
+from models.database import AgentRun, Event, Task
 from schemas import AgentRunResponse
 
 router = APIRouter()
@@ -53,4 +53,28 @@ def get_run(run_id: int, db: Session = Depends(get_db)):
     run = db.get(AgentRun, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="执行记录不存在")
+    return run
+
+
+@router.post("/{run_id}/cancel", response_model=AgentRunResponse)
+def cancel_run(run_id: int, db: Session = Depends(get_db)):
+    """取消 AgentRun（V0.4-04，FR-09 控制能力）：pending/running/waiting → cancelled"""
+    run = db.get(AgentRun, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="执行记录不存在")
+    if run.status not in ("pending", "running", "waiting"):
+        raise HTTPException(status_code=409, detail=f"执行状态 {run.status} 不能取消")
+    run.status = "cancelled"
+    db.add(Event(
+        project_id=run.project_id,
+        task_id=run.task_id,
+        agent_run_id=run.id,
+        event_type="agent.cancelled",
+        severity="warning",
+        message="Agent 执行已取消",
+        details={},
+        context={},
+    ))
+    db.commit()
+    db.refresh(run)
     return run

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from models.database import Task
+from models.database import Event, Task
 from schemas import TaskCreate, TaskResponse
 
 router = APIRouter()
@@ -92,3 +92,63 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
     db.delete(task)
     db.commit()
     return {"success": True, "message": "任务已删除"}
+
+
+# ─── 暂停 / 恢复 / 取消（V0.4-04，FR-09 控制能力）────────────────────────────
+
+def _task_event(db: Session, task: Task, event_type: str, message: str) -> None:
+    db.add(Event(
+        project_id=task.project_id,
+        task_id=task.id,
+        event_type=event_type,
+        severity="info",
+        message=message,
+        details={},
+        context={},
+    ))
+
+
+@router.post("/{task_id}/pause", response_model=TaskResponse)
+def pause_task(task_id: int, db: Session = Depends(get_db)):
+    """暂停任务（pending/running → paused）；调度器不会领取 paused 任务"""
+    task = db.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    if task.status not in ("pending", "running"):
+        raise HTTPException(status_code=409, detail=f"任务状态 {task.status} 不能暂停")
+    task.status = "paused"
+    _task_event(db, task, "task.paused", f"任务已暂停: {task.name}")
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+@router.post("/{task_id}/resume", response_model=TaskResponse)
+def resume_task(task_id: int, db: Session = Depends(get_db)):
+    """恢复暂停的任务（paused → pending），等待调度器重新领取"""
+    task = db.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    if task.status != "paused":
+        raise HTTPException(status_code=409, detail=f"任务状态 {task.status} 不能恢复")
+    task.status = "pending"
+    task.started_at = None
+    _task_event(db, task, "task.resumed", f"任务已恢复: {task.name}")
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+@router.post("/{task_id}/cancel", response_model=TaskResponse)
+def cancel_task(task_id: int, db: Session = Depends(get_db)):
+    """取消任务（终态 completed/cancelled 不能取消）"""
+    task = db.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    if task.status in ("completed", "cancelled"):
+        raise HTTPException(status_code=409, detail=f"任务已处于终态 {task.status}，不能取消")
+    task.status = "cancelled"
+    _task_event(db, task, "task.cancelled", f"任务已取消: {task.name}")
+    db.commit()
+    db.refresh(task)
+    return task

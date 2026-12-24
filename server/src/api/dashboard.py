@@ -68,6 +68,16 @@ def project_status(project_id: int, db: Session = Depends(get_db)):
             "completed": sum(1 for t in tasks if t.status == "completed"),
             "failed": sum(1 for t in tasks if t.status == "failed"),
         },
+        "task_list": [
+            {
+                "id": t.id,
+                "name": t.name,
+                "task_type": t.task_type,
+                "status": t.status,
+                "priority": t.priority,
+            }
+            for t in sorted(tasks, key=lambda x: x.id)
+        ],
         "agent_runs": {
             "total": len(runs),
             "running": count(runs, "status"),
