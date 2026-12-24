@@ -79,7 +79,8 @@
 | GAP-02 | `ProjectStatus` 枚举缺少 `requirement_review`、`design_review`、`fixing` 三个状态 | FR-02 阶段状态机不完整 | ✅ 已修复 | `0dfc9b2` |
 | GAP-03 | `Task.depends_on` 无 DAG 环检测 | 创建循环依赖时不报错 | ✅ 已修复 | `0dfc9b2` |
 | GAP-04 | 测试共享 `data/app.db`，无隔离 | 测试间存在状态污染 | ✅ 已修复 | `0dfc9b2` |
-| GAP-05 | 主链路未打通：无需求输入、任务靠手工建、阶段停在初始化（前端无推进/验收入口）、无 Skills、未接 Codex | 与设计对话的核心交互模型不一致 | ◐ 修正中 | 见 `docs/02-architecture/closed-loop-correction.md`；已完成需求输入、阶段验收清单、任务级验收（accept/reject）+ 并行 files_scope 策略；待做：Skills/自动驱动、DAG 图、产物按阶段分组、日志双层通道、CodexCLIExecutor |
+| GAP-05 | 主链路未打通：无需求输入、任务靠手工建、阶段停在初始化（前端无推进/验收入口）、无 Skills、未接 Codex | 与设计对话的核心交互模型不一致 | ◐ 修正中 | 见 `docs/02-architecture/closed-loop-correction.md`；已完成需求输入、阶段验收清单、任务级验收（accept/reject）、并行 files_scope 策略、Worktree 隔离接入、files_scope git diff 硬校验；待做：Skills/自动驱动、DAG 图、产物按阶段分组、日志双层通道、CodexCLIExecutor |
+| GAP-06 | 验收标准未覆盖关键要求：FR 正文里的要求未逐条落成 AC（如 Worktree 隔离、Skills），把「组件写完」当「能力完成」，未做需求→实现覆盖对账 | 多条 FR 要求长期未实现而不自知 | ◐ 对账完成 | 已产出 `docs/01-requirements/coverage-matrix.md`（FR-01~11 逐条对账，✅约45 / ◐约20 / ❌约25），后续按矩阵补缺 |
 
 ---
 
