@@ -31,6 +31,16 @@
 | V0.2-04 | Git Worktree 隔离 | FR-03 | ☑ |
 | V0.2-05 | GitHub 分支 + PR 任务交付流程 | FR-11 | ☑ |
 
+## V0.3 AI 技术栈适配、自动构建、自动测试
+
+| 编号 | 任务 | 关联需求 | 状态 |
+|------|------|----------|------|
+| V0.3-01 | 执行环境检测（LocalEnvironmentVerifier + /environment/check） | FR-06 | ☑ |
+| V0.3-02 | 质量执行器（SubprocessQualityRunner：build/test/lint 执行 + 计数解析 + 报告落盘） | FR-07 | ☑ |
+| V0.3-03 | 技术栈识别 + Adapter 声明式规格 + 验证入库 + 未验证不可复用（AC-05-1/05-2） | FR-05 | ☑ |
+| V0.3-04 | 自动构建/自动测试接入工作流（Adapter 与 QualityRunner 接到任务与阶段推进） | FR-07 | ☐ |
+| V0.3-05 | TechnologyComponent 模型（一个 Project 多个技术组件） | FR-05 | ☐ |
+
 ## 后续版本
 
 - V0.2：多项目调度器、任务 DAG、并发控制、Git Worktree 隔离、模板匹配、基于 GitHub 分支 + PR 的任务交付流程

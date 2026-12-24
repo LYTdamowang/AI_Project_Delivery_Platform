@@ -172,3 +172,57 @@ class TemplateSource(Protocol):
         """将模板文件复制到目标路径。"""
         ...
 
+
+# ─── EnvironmentVerifier（V0.3，FR-06）──────────────────────────────────────
+
+@dataclass
+class EnvCheckResult:
+    """单个工具的环境检测结果"""
+
+    tool: str
+    available: bool
+    version: str = ""
+    path: str = ""
+    note: str = ""  # 缺失时的安装提示 / 平台要求说明
+
+
+class EnvironmentVerifier(Protocol):
+    """
+    执行环境检测接口。
+    实现类：LocalEnvironmentVerifier（本机检测）。
+    """
+
+    def check(self, requirements: list[str]) -> list[EnvCheckResult]:
+        """检测所需工具是否可用（如 "java", "maven", "go", "node", "xcodebuild"）。"""
+        ...
+
+    def check_all(self) -> dict[str, EnvCheckResult]:
+        """检测所有已知工具，返回 tool_name -> result 字典。"""
+        ...
+
+
+# ─── QualityRunner（V0.3，FR-07）────────────────────────────────────────────
+
+@dataclass
+class QualityResult:
+    """一次质量检查（构建 / 测试 / Lint）的结果"""
+
+    runner: str            # build / test / lint
+    passed: bool
+    total: int = 0
+    failed: int = 0
+    report_path: str = ""  # 输出报告文件路径
+    summary: str = ""      # 一行摘要
+    details: list[dict] | None = None
+
+
+class QualityRunner(Protocol):
+    """
+    自动化质量检查接口。
+    实现类：SubprocessQualityRunner（在指定工作区执行命令）。
+    """
+
+    def run(self, workspace_path: str, config: dict) -> QualityResult:
+        """在 workspace_path 内执行检查，返回结构化结果。"""
+        ...
+

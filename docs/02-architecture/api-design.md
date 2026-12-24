@@ -130,13 +130,14 @@
 
 | 方法 | 路径 | 描述 |
 |------|------|------|
-| POST | `/adapters/detect` | AI 识别技术栈并推荐 Adapter |
-| GET | `/adapters` | 列出所有 Adapter（`?verified_only=true`）|
+| POST | `/adapters/detect` | 识别技术栈并生成建议 Adapter 规格（`?workspace_path=`，不落库）|
+| GET | `/adapters` | 列出所有 Adapter（`?verified_only=true`，AC-05-1 可复用范围）|
+| POST | `/adapters` | 创建 Adapter 规格（初始 is_verified=false）|
 | GET | `/adapters/{id}` | 获取 Adapter 详情 |
-| POST | `/adapters/{id}/verify` | 触发 Adapter 验证 |
-| GET | `/environment/check` | 检测本机执行环境 |
-| GET | `/components` | 列出 TechnologyComponent（`?project_id=`）|
-| POST | `/components` | 创建 TechnologyComponent |
+| POST | `/adapters/{id}/verify` | 实际验证（环境检测 + build/test 命令），通过才 is_verified=true |
+| GET | `/environment/check` | 检测本机执行环境（系统 + 工具链）|
+| GET | `/components` | 列出 TechnologyComponent（`?project_id=`，待实现）|
+| POST | `/components` | 创建 TechnologyComponent（待实现）|
 
 ### V0.4 — 可视化与实时
 
