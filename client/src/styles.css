@@ -217,6 +217,106 @@ button:disabled {
   cursor: default;
 }
 
+/* 按钮变体 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  font-family: inherit;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.btn-primary:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  border-color: var(--hairline-strong);
+  color: var(--ink);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-2);
+}
+
+.btn-danger {
+  background: var(--surface);
+  border-color: rgba(208, 59, 59, 0.35);
+  color: var(--critical-text);
+}
+
+.btn-danger:hover {
+  background: var(--critical-soft);
+  border-color: var(--critical);
+}
+
+.btn-sm {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* 信息颜色区分：chip / 统计值 / KPI / 文档类型徽章 */
+.meta-chip.accent {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.meta-chip.priority-high {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.meta-chip.priority-critical {
+  background: var(--critical-soft);
+  color: var(--critical-text);
+}
+
+.card-stat-value.tone-accent { color: var(--accent-strong); }
+.card-stat-value.tone-good { color: var(--good-text); }
+.card-stat-value.tone-violet { color: #4a3aa7; }
+
+.kpi.tone-accent { border-left: 3px solid var(--accent); }
+.kpi.tone-good { border-left: 3px solid var(--good); }
+.kpi.tone-critical { border-left: 3px solid var(--critical); }
+.kpi.tone-violet { border-left: 3px solid #4a3aa7; }
+
+.doc-type {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 6px;
+  text-transform: uppercase;
+  background: var(--neutral-soft);
+  color: var(--ink-2);
+}
+
+.doc-type-requirements { background: #e8f0fc; color: #1c5cab; }
+.doc-type-architecture { background: #ece9f8; color: #4a3aa7; }
+.doc-type-design { background: #e2f5ef; color: #0d7a55; }
+.doc-type-test_report { background: var(--warning-soft); color: var(--warning-text); }
+.doc-type-delivery { background: var(--good-soft); color: var(--good-text); }
+.doc-type-demo { background: #fdeee6; color: #b5481f; }
+
 /* ============================================================
    Status badge (dot + label, never color alone)
    ============================================================ */
@@ -648,6 +748,21 @@ button:disabled {
   box-shadow: var(--shadow);
 }
 
+.panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.panel h3::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
 .panel-header {
   display: flex;
   align-items: center;
@@ -836,6 +951,39 @@ button:disabled {
   background: var(--surface-2);
   padding: 1px 5px;
   border-radius: 4px;
+}
+
+.markdown pre {
+  background: var(--surface-2);
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  font-size: 12px;
+}
+
+.markdown pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.markdown table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.markdown th,
+.markdown td {
+  border: 1px solid var(--hairline);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.markdown th {
+  background: var(--surface-2);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .raw-content {

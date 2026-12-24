@@ -104,7 +104,7 @@ export default function SettingsPage() {
           </div>
         </div>
         <p className="muted status-message">{status.message}</p>
-        <button onClick={load}>重新检测</button>
+        <button className="btn btn-secondary" onClick={load}>重新检测</button>
       </section>
 
       <section className="panel">
@@ -165,9 +165,9 @@ export default function SettingsPage() {
           </label>
 
           <div className="form-actions">
-            <button type="submit">保存设置</button>
+            <button type="submit" className="btn btn-primary">保存设置</button>
             {data.api_key_configured && (
-              <button type="button" onClick={onClearApiKey}>
+              <button type="button" className="btn btn-danger" onClick={onClearApiKey}>
                 清除 API Key
               </button>
             )}

@@ -149,6 +149,7 @@
 | GET | `/projects/overview` | 项目总览（首页卡片用，分页 `?page=1&page_size=4`；返回 `{total,page,page_size,total_pages,items}`）✅ 已实现 |
 | GET | `/projects/{id}/status` | 项目仪表盘数据（项目信息 + 统计 + 产物 + 最近事件）✅ 已实现 |
 | GET | `/artifacts/{id}/content` | 获取产物文件内容（Markdown 渲染用）✅ 已实现 |
+| GET | `/artifacts/{id}/download` | 下载产物源文件（attachment，前端「下载源文件」按钮）✅ 已实现 |
 | WS | `/ws/events` | WebSocket 事件流（`?project_id=&after_id=`）✅ 已实现 |
 | GET | `/stream/events` | SSE 事件流（`?project_id=&after_id=&once=`）✅ 已实现 |
 | GET | `/settings/codex` | 获取 Codex 账号/执行器配置 + CLI 登录状态（不含 api_key 原文）✅ 已实现 |

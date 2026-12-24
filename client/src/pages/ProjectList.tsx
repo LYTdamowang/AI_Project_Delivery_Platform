@@ -69,7 +69,7 @@ export default function ProjectList() {
             onChange={(e) => setName(e.target.value)}
             placeholder="新项目名称"
           />
-          <button type="submit">新建项目</button>
+          <button type="submit" className="btn btn-primary">新建项目</button>
         </form>
       </div>
       {error && <div className="error">{error}</div>}
@@ -101,8 +101,10 @@ export default function ProjectList() {
 
                 <div className="card-meta">
                   <span className="meta-chip">#{p.id}</span>
-                  {p.technology_type && <span className="meta-chip">{p.technology_type}</span>}
-                  <span className="meta-chip">
+                  {p.technology_type && (
+                    <span className="meta-chip accent">{p.technology_type}</span>
+                  )}
+                  <span className={`meta-chip priority-${p.priority}`}>
                     优先级 {PRIORITY_LABELS[p.priority] ?? p.priority}
                   </span>
                 </div>
@@ -125,7 +127,7 @@ export default function ProjectList() {
 
                 <div className="card-stats">
                   <div className="card-stat">
-                    <div className="card-stat-value">
+                    <div className="card-stat-value tone-accent">
                       {p.task_completed}/{p.task_total}
                     </div>
                     <div className="card-stat-label">任务完成</div>
@@ -137,11 +139,11 @@ export default function ProjectList() {
                     <div className="card-stat-label">失败任务</div>
                   </div>
                   <div className="card-stat">
-                    <div className="card-stat-value">{p.artifact_count}</div>
+                    <div className="card-stat-value tone-good">{p.artifact_count}</div>
                     <div className="card-stat-label">产物</div>
                   </div>
                   <div className="card-stat">
-                    <div className="card-stat-value">{p.agent_run_count}</div>
+                    <div className="card-stat-value tone-violet">{p.agent_run_count}</div>
                     <div className="card-stat-label">Agent 执行</div>
                   </div>
                 </div>
@@ -168,13 +170,21 @@ export default function ProjectList() {
 
           {data && data.total_pages > 1 && (
             <div className="pagination">
-              <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              <button
+                className="btn btn-secondary"
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
                 ← 上一页
               </button>
               <span className="page-info">
                 第 {data.page} / {data.total_pages} 页 · 共 {data.total} 个项目
               </span>
-              <button disabled={page >= data.total_pages} onClick={() => setPage(page + 1)}>
+              <button
+                className="btn btn-secondary"
+                disabled={page >= data.total_pages}
+                onClick={() => setPage(page + 1)}
+              >
                 下一页 →
               </button>
             </div>

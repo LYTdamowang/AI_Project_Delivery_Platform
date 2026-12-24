@@ -127,3 +127,29 @@ class TestArtifactContent:
     def test_content_not_found(self, client):
         r = client.get("/api/v1/artifacts/999999/content")
         assert r.status_code == 404
+
+    def test_download_artifact_file(self, client):
+        """前端「下载源文件」按钮：下载接口返回文件内容 + attachment 头"""
+        p = make_project(client)
+        ws = Path(p["project_path"])
+        (ws / "docs").mkdir(exist_ok=True)
+        (ws / "docs" / "req.md").write_bytes("# 需求\n".encode("utf-8"))
+        art = client.post(
+            f"/api/v1/artifacts?project_id={p['id']}&document_type=requirements"
+            f"&document_name=需求规格&file_path=docs/req.md"
+        ).json()
+
+        r = client.get(f"/api/v1/artifacts/{art['id']}/download")
+        assert r.status_code == 200
+        assert r.content.decode("utf-8") == "# 需求\n"
+        assert "attachment" in r.headers["content-disposition"]
+        assert ".md" in r.headers["content-disposition"]
+
+    def test_download_missing_file(self, client):
+        p = make_project(client)
+        art = client.post(
+            f"/api/v1/artifacts?project_id={p['id']}&document_type=requirements"
+            f"&document_name=不存在的文档&file_path=docs/nope.md"
+        ).json()
+        r = client.get(f"/api/v1/artifacts/{art['id']}/download")
+        assert r.status_code == 404

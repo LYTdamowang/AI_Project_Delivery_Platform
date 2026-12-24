@@ -74,6 +74,18 @@
 - 徽章统一为「圆点 + 文字」形式，状态色不单独承载语义
 - 大数字使用比例字形，时间/表格列使用 `tabular-nums`
 
+## 信息区分与按钮（2026-12-24 补充）
+
+- 按钮变体：`.btn-primary`（蓝色主操作：新建项目 / 添加任务 / 保存设置）、`.btn-secondary`（次级：暂停 / 登记 / 关闭 / 分页）、
+  `.btn-danger`（取消任务 / 清除 API Key）、`.btn-sm`（行内小按钮）
+- 信息颜色区分：
+  - 统计值：任务完成（蓝）/ 失败 >0（红）/ 产物（绿）/ Agent 执行（紫）
+  - KPI tile 左侧色条按指标区分
+  - 元信息 chips：技术类型（蓝）、优先级 high（黄）/ critical（红）
+  - 文档类型彩色徽章：requirements 蓝 / architecture 紫 / design 青 / test_report 黄 / delivery 绿 / demo 橙
+  - 面板标题左侧强调条
+- 产物查看器：**「下载源文件」按钮**（`GET /artifacts/{id}/download`，attachment 下载）+ Markdown 表格渲染（remark-gfm）
+
 ## 后续（V0.4 剩余）
 
 - 实时事件（WebSocket / SSE）

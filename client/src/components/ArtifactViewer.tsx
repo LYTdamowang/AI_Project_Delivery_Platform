@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { fetchArtifactContent } from '../api';
 import type { ArtifactContent, ArtifactItem } from '../types';
 
@@ -28,7 +29,16 @@ export default function ArtifactViewer({
       <div className="viewer-header">
         <strong>{artifact.document_name}</strong>
         <span className="muted">{artifact.file_path}</span>
-        <button onClick={onClose}>关闭</button>
+        <a
+          className="btn btn-secondary btn-sm"
+          href={`/api/v1/artifacts/${artifact.id}/download`}
+          style={{ marginLeft: 'auto' }}
+        >
+          下载源文件
+        </a>
+        <button className="btn btn-secondary btn-sm" onClick={onClose} style={{ marginLeft: 0 }}>
+          关闭
+        </button>
       </div>
       {error && <div className="error">{error}</div>}
       {!data && !error && <p>加载中…</p>}
@@ -36,7 +46,7 @@ export default function ArtifactViewer({
       {data && data.exists && data.content !== null && (
         isMarkdown ? (
           <div className="markdown">
-            <ReactMarkdown>{data.content}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{data.content}</ReactMarkdown>
           </div>
         ) : (
           <pre className="raw-content">{data.content}</pre>

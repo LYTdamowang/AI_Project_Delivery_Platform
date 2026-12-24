@@ -164,3 +164,29 @@ V0.4-03 ✅、V0.4-04 ✅ 完成。**V0.4 全部完成。**
 - 设置页、查看器、导航同步新样式
 - 截图全部更新（`v04-project-list.png` / `v04-dashboard.png` / `v04-artifact-viewer.png` / `v04-settings.png`）
 - 全量 139/139 通过
+
+---
+
+## 追加：信息区分 + 按钮样式 + 受管项目真实文档 + 下载源文件（2026-12-24，用户反馈）
+
+### 1. 信息颜色区分与按钮样式
+
+- 按钮变体：`.btn-primary` / `.btn-secondary` / `.btn-danger` / `.btn-sm`，应用到所有操作按钮
+- 统计值按指标着色、KPI 左侧色条、元信息 chip 按类型/优先级着色、文档类型彩色徽章、面板标题强调条
+
+### 2. 受管项目真实文档与产物（开发演示数据）
+
+- `automation/scripts/seed_demo_artifacts.py`：重命名演示项目并写入真实文档：
+  - 企业官网后台（67）：需求规格、待确认问题、技术方案、数据库与接口设计、测试报告、交付报告、HTML 原型 Demo（7 个产物）+ 4 个任务
+  - 订单管理系统（65）：需求规格、技术方案、测试报告
+  - 数据可视化平台（66）：需求规格、技术方案
+  - 客户关系管理系统（63）：需求规格
+- 产物文件写入各自 `workspaces/<project>/docs/...` 与 `artifacts/demo/...`，通过 API 登记
+
+### 3. 下载源文件
+
+- 后端 `GET /artifacts/{id}/download`：FileResponse 附件下载（文件名 = document_name + 原后缀），
+  复用路径解析逻辑（绝对路径 / 相对项目工作区 / 相对当前目录）
+- 前端产物查看器新增「下载源文件」按钮
+- 修复 Markdown 表格不渲染：安装 `remark-gfm` 并配置 `remarkPlugins`；补充表格/代码块样式
+- 测试：`test_v04_dashboard.py` 新增 download 2 用例；全量 141/141 通过

@@ -156,19 +156,19 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
       </section>
 
       <section className="kpi-grid">
-        <div className="kpi">
+        <div className="kpi tone-accent">
           <div className="kpi-value">{tasks.total}</div>
           <div className="kpi-label">任务总数</div>
         </div>
-        <div className="kpi">
+        <div className="kpi tone-good">
           <div className="kpi-value">{tasks.completed}</div>
           <div className="kpi-label">已完成任务</div>
         </div>
-        <div className="kpi">
+        <div className={`kpi${tasks.failed > 0 ? ' tone-critical' : ''}`}>
           <div className={`kpi-value${tasks.failed > 0 ? ' danger' : ''}`}>{tasks.failed}</div>
           <div className="kpi-label">失败任务</div>
         </div>
-        <div className="kpi">
+        <div className="kpi tone-violet">
           <div className="kpi-value">{agent_runs.total}</div>
           <div className="kpi-label">Agent 执行</div>
         </div>
@@ -193,7 +193,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                     </option>
                   ))}
                 </select>
-                <button type="submit">添加任务</button>
+                <button type="submit" className="btn btn-primary">添加任务</button>
               </form>
             </div>
             {task_list.length === 0 ? (
@@ -214,13 +214,28 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                     </span>
                     <div className="task-actions">
                       {(t.status === 'pending' || t.status === 'running') && (
-                        <button onClick={() => runTaskAction(pauseTask, t.id)}>暂停</button>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => runTaskAction(pauseTask, t.id)}
+                        >
+                          暂停
+                        </button>
                       )}
                       {t.status === 'paused' && (
-                        <button onClick={() => runTaskAction(resumeTask, t.id)}>恢复</button>
+                        <button
+                          className="btn btn-primary btn-sm"
+                          onClick={() => runTaskAction(resumeTask, t.id)}
+                        >
+                          恢复
+                        </button>
                       )}
                       {t.status !== 'completed' && t.status !== 'cancelled' && (
-                        <button onClick={() => runTaskAction(cancelTask, t.id)}>取消</button>
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={() => runTaskAction(cancelTask, t.id)}
+                        >
+                          取消
+                        </button>
                       )}
                     </div>
                   </div>
@@ -233,7 +248,10 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
           <section className="panel">
             <div className="panel-header">
               <h3>文档与产物</h3>
-              <button onClick={() => setShowArtifactForm((v) => !v)}>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowArtifactForm((v) => !v)}
+              >
                 {showArtifactForm ? '收起' : '+ 登记产物'}
               </button>
             </div>
@@ -261,7 +279,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                   onChange={(e) => setDocStage(e.target.value)}
                   placeholder="阶段（可选）"
                 />
-                <button type="submit">登记</button>
+                <button type="submit" className="btn btn-primary btn-sm">登记</button>
               </form>
             )}
             {artifacts.length === 0 ? (
@@ -274,7 +292,9 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                     className={`artifact-card${selectedArtifact?.id === a.id ? ' selected' : ''}`}
                     onClick={() => setSelectedArtifact(a)}
                   >
-                    <div className="artifact-type">{a.document_type}</div>
+                    <div className={`doc-type doc-type-${a.document_type}`}>
+                      {a.document_type}
+                    </div>
                     <div className="artifact-name">{a.document_name}</div>
                     <div className="artifact-path">{a.file_path}</div>
                     {a.stage && <div className="artifact-stage">阶段: {a.stage}</div>}

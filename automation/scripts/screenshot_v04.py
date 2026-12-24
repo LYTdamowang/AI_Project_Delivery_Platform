@@ -22,37 +22,41 @@ OUT_DIR = ROOT / "artifacts" / "screenshots" / "development"
 def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    with httpx.Client(timeout=30, trust_env=False) as client:
-        p = client.post(f"{API}/projects", json={
-            "name": "V0.4 前端演示项目",
-            "customer": "演示客户",
-            "priority": "high",
-            "technology_type": "web",
-        }).json()
-        pid = p["id"]
-        ws = Path(p["project_path"])
-        (ws / "docs").mkdir(exist_ok=True)
-        (ws / "docs" / "req.md").write_text(
-            "# 需求规格说明书\n\n## 功能清单\n\n- 用户登录\n- 订单管理\n\n## 验收标准\n\n1. 可创建订单\n",
-            encoding="utf-8",
-        )
-        client.post(f"{API}/artifacts", params={
-            "project_id": pid,
-            "document_type": "requirements",
-            "document_name": "需求规格说明书",
-            "file_path": "docs/req.md",
-            "stage": "requirement_analysis",
-        })
-        client.post(f"{API}/tasks", json={
-            "project_id": pid, "name": "需求分析", "task_type": "requirement_analysis",
-        })
-        client.post(f"{API}/events", params={
-            "project_id": pid, "event_type": "project.created", "message": "项目创建",
-        })
-        client.post(f"{API}/events", params={
-            "project_id": pid, "event_type": "workspace.initialized",
-            "message": "工作区初始化完成",
-        })
+    # 可选参数：指定已存在的项目 ID 直接截图（不新建演示项目）
+    if len(sys.argv) > 1 and sys.argv[1].isdigit():
+        pid = int(sys.argv[1])
+    else:
+        with httpx.Client(timeout=30, trust_env=False) as client:
+            p = client.post(f"{API}/projects", json={
+                "name": "V0.4 前端演示项目",
+                "customer": "演示客户",
+                "priority": "high",
+                "technology_type": "web",
+            }).json()
+            pid = p["id"]
+            ws = Path(p["project_path"])
+            (ws / "docs").mkdir(exist_ok=True)
+            (ws / "docs" / "req.md").write_text(
+                "# 需求规格说明书\n\n## 功能清单\n\n- 用户登录\n- 订单管理\n\n## 验收标准\n\n1. 可创建订单\n",
+                encoding="utf-8",
+            )
+            client.post(f"{API}/artifacts", params={
+                "project_id": pid,
+                "document_type": "requirements",
+                "document_name": "需求规格说明书",
+                "file_path": "docs/req.md",
+                "stage": "requirement_analysis",
+            })
+            client.post(f"{API}/tasks", json={
+                "project_id": pid, "name": "需求分析", "task_type": "requirement_analysis",
+            })
+            client.post(f"{API}/events", params={
+                "project_id": pid, "event_type": "project.created", "message": "项目创建",
+            })
+            client.post(f"{API}/events", params={
+                "project_id": pid, "event_type": "workspace.initialized",
+                "message": "工作区初始化完成",
+            })
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -70,8 +74,8 @@ def main() -> int:
         page.wait_for_timeout(800)
         page.screenshot(path=str(OUT_DIR / "v04-dashboard.png"), full_page=True)
 
-        # 3. 文档产物浏览（点击第一个产物卡片 → 渲染 Markdown）
-        page.click(".artifact-card")
+        # 3. 文档产物浏览（点击 Markdown 文档卡片 → 渲染 Markdown）
+        page.click(".artifact-card:has-text('需求规格说明书')")
         page.wait_for_selector(".artifact-viewer .markdown", timeout=10000)
         page.wait_for_timeout(300)
         page.screenshot(path=str(OUT_DIR / "v04-artifact-viewer.png"), full_page=True)
