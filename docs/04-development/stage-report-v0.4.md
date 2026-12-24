@@ -114,3 +114,12 @@ V0.4-03 ✅、V0.4-04 ✅ 完成。**V0.4 全部完成。**
 - 前端 `ProjectList` 改为卡片网格：状态徽章、元信息、阶段进度条、统计行、最新事件、创建时间
 - 测试：`test_v04_dashboard.py` 新增 `TestProjectsOverview`（共 6 用例），全量 129/129 通过
 - 截图：`v04-project-list.png` 改为视口截图（dev 库累积测试项目时避免超长图）
+
+### 追加：首页分页 + 开发库清理（2026-12-24，用户反馈）
+
+- 清理本地开发库 `server/data/app.db`：只保留最近 5 个项目（63~67，含用户创建的 `hhh`），
+  并删除被删项目对应的工作区目录
+- `GET /projects/overview` 增加分页参数 `page` / `page_size`（默认 4），返回
+  `{total, page, page_size, total_pages, items}`
+- 前端首页：每页 4 个卡片，底部「上一页 / 第 x/y 页 · 共 n 个项目 / 下一页」分页控件；卡片增加描述行
+- 测试：`test_overview_pagination`（5 个项目 → 2 页，4+1），全量 130/130 通过

@@ -59,7 +59,11 @@ class TestProjectsOverview:
 
         r = client.get("/api/v1/projects/overview")
         assert r.status_code == 200, r.text
-        items = r.json()
+        body = r.json()
+        assert body["total"] == 1
+        assert body["page"] == 1
+        assert body["page_size"] == 4
+        items = body["items"]
         item = next(x for x in items if x["id"] == pid)
         assert item["name"] == "仪表盘项目"
         assert item["task_total"] == 1
@@ -68,6 +72,24 @@ class TestProjectsOverview:
         assert item["agent_run_count"] == 1
         assert item["latest_event"] is not None
         assert item["latest_event"]["event_type"]
+
+    def test_overview_pagination(self, client):
+        """首页每页 4 个，多出的分页查看"""
+        for i in range(5):
+            make_project(client, name=f"分页项目_{i}")
+
+        page1 = client.get("/api/v1/projects/overview").json()
+        assert page1["total"] == 5
+        assert page1["total_pages"] == 2
+        assert len(page1["items"]) == 4
+
+        page2 = client.get("/api/v1/projects/overview?page=2").json()
+        assert len(page2["items"]) == 1
+        assert page2["page"] == 2
+
+        # 两页合起来覆盖全部项目且不重复
+        ids = [x["id"] for x in page1["items"]] + [x["id"] for x in page2["items"]]
+        assert len(set(ids)) == 5
 
 
 class TestArtifactContent:

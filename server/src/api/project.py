@@ -86,10 +86,23 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/overview")
-def projects_overview(db: Session = Depends(get_db)):
-    """项目总览（V0.4 首页卡片用）：每个项目聚合任务/产物/执行统计与最新事件"""
-    projects = db.query(Project).order_by(Project.id.desc()).all()
-    result = []
+def projects_overview(
+    page: int = 1,
+    page_size: int = 4,
+    db: Session = Depends(get_db),
+):
+    """项目总览（V0.4 首页卡片用，分页）：每个项目聚合任务/产物/执行统计与最新事件"""
+    page = max(1, page)
+    page_size = max(1, min(page_size, 50))
+    total = db.query(Project).count()
+    projects = (
+        db.query(Project)
+        .order_by(Project.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    items = []
     for p in projects:
         tasks = db.query(Task).filter(Task.project_id == p.id).all()
         artifacts_count = (
@@ -102,7 +115,7 @@ def projects_overview(db: Session = Depends(get_db)):
             .order_by(Event.id.desc())
             .first()
         )
-        result.append({
+        items.append({
             "id": p.id,
             "name": p.name,
             "description": p.description,
@@ -127,7 +140,14 @@ def projects_overview(db: Session = Depends(get_db)):
                 else None
             ),
         })
-    return result
+    total_pages = max(1, (total + page_size - 1) // page_size)
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+        "items": items,
+    }
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)

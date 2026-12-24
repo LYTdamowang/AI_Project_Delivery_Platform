@@ -1,4 +1,4 @@
-import type { ArtifactContent, Project, ProjectOverview, ProjectStatus } from './types';
+import type { ArtifactContent, OverviewPage, Project, ProjectStatus } from './types';
 
 const BASE = '/api/v1';
 
@@ -15,8 +15,8 @@ export function fetchProjects(): Promise<Project[]> {
   return request<Project[]>(`${BASE}/projects`);
 }
 
-export function fetchProjectsOverview(): Promise<ProjectOverview[]> {
-  return request<ProjectOverview[]>(`${BASE}/projects/overview`);
+export function fetchProjectsOverview(page = 1, pageSize = 4): Promise<OverviewPage> {
+  return request<OverviewPage>(`${BASE}/projects/overview?page=${page}&page_size=${pageSize}`);
 }
 
 export function createProject(payload: {

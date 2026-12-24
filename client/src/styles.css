@@ -426,3 +426,30 @@ button:hover {
   color: #2563eb;
   font-weight: 600;
 }
+
+.card-desc {
+  font-size: 12px;
+  color: #4b5563;
+  margin-bottom: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.pagination button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.page-info {
+  font-size: 13px;
+  color: #6b7280;
+}

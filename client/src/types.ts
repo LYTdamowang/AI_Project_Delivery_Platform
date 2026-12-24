@@ -37,6 +37,14 @@ export interface ProjectOverview {
   } | null;
 }
 
+export interface OverviewPage {
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  items: ProjectOverview[];
+}
+
 export interface ArtifactItem {
   id: number;
   document_type: string;

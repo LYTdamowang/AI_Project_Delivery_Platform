@@ -8,16 +8,19 @@
 
 ### 1. 项目总览（`#/`）
 
-卡片网格布局（`auto-fill minmax(340px, 1fr)`），每张项目卡片显示：
+**每页 4 个**卡片网格（`auto-fill minmax(340px, 1fr)`），多出的项目通过底部分页控件查看
+（「← 上一页 / 第 x / y 页 · 共 n 个项目 / 下一页 →」）。每张项目卡片显示：
 
 - 顶部：项目名 + 状态徽章
+- 描述行（有 description 时显示）
 - 元信息行：ID / 客户 / 技术类型 / 优先级
 - 阶段进度条：按当前阶段在 11 个阶段中的位置填充，右侧显示阶段名
 - 统计行：任务 已完成/总数 · 失败数 · 产物数 · Agent 执行数
 - 最新事件：事件类型 + 消息（无事件显示「暂无事件」）
 - 底部：创建时间 + 「查看仪表盘 →」
 
-顶部内联表单：输入项目名称 → 新建项目（POST /projects）。数据来源：`GET /projects/overview`。
+顶部内联表单：输入项目名称 → 新建项目（POST /projects）。
+数据来源：`GET /projects/overview?page=&page_size=4`（返回 total / page / page_size / total_pages / items）。
 截图：`artifacts/screenshots/development/v04-project-list.png`
 
 ### 2. 项目仪表盘（`#/projects/{id}`）
