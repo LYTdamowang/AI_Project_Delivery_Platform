@@ -7,9 +7,12 @@ export default function EventTimeline({ events }: { events: EventItem[] }) {
     <ul className="timeline">
       {events.map((e) => (
         <li key={e.id} className={`severity-${e.severity}`}>
-          <span className="time">{formatTime(e.created_at)}</span>
-          <span className="event-type">{e.event_type}</span>
-          <span>{e.message}</span>
+          <span className="timeline-head">
+            <span className={`severity-dot severity-${e.severity}`} />
+            <span className="time">{formatTime(e.created_at)}</span>
+            <span className="event-type">{e.event_type}</span>
+          </span>
+          <span className="timeline-msg">{e.message}</span>
         </li>
       ))}
     </ul>

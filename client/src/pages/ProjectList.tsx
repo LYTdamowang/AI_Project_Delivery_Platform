@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { createProject, fetchProjectsOverview } from '../api';
 import type { OverviewPage } from '../types';
-import { formatTime, STAGES, STATUS_LABELS } from '../utils';
+import { formatTime, STAGES, STATUS_LABELS, statusTone } from '../utils';
 
 const PAGE_SIZE = 4;
 
@@ -12,11 +12,14 @@ const PRIORITY_LABELS: Record<string, string> = {
   critical: '紧急',
 };
 
+function stageIndex(status: string): number {
+  const idx = STAGES.findIndex((s) => s.key === status);
+  return idx < 0 ? 0 : idx;
+}
+
 function stageProgress(status: string): number {
   if (status === 'cancelled') return 0;
-  const idx = STAGES.findIndex((s) => s.key === status);
-  if (idx < 0) return 0;
-  return Math.round((idx / (STAGES.length - 1)) * 100);
+  return Math.round((stageIndex(status) / (STAGES.length - 1)) * 100);
 }
 
 export default function ProjectList() {
@@ -31,7 +34,6 @@ export default function ProjectList() {
     fetchProjectsOverview(p, PAGE_SIZE)
       .then((res) => {
         setData(res);
-        // 若当前页超出总页数（如删项目后），回退到最后一页
         if (res.total_pages > 0 && p > res.total_pages) setPage(res.total_pages);
       })
       .catch((e) => setError(String(e)))
@@ -72,7 +74,7 @@ export default function ProjectList() {
       </div>
       {error && <div className="error">{error}</div>}
       {loading ? (
-        <p>加载中…</p>
+        <p className="muted">加载中…</p>
       ) : projects.length === 0 ? (
         <p className="muted">暂无项目</p>
       ) : (
@@ -81,47 +83,83 @@ export default function ProjectList() {
             {projects.map((p) => (
               <a key={p.id} className="project-card" href={`#/projects/${p.id}`}>
                 <div className="card-top">
-                  <span className="card-title">{p.name}</span>
-                  <span className={`badge status-${p.status}`}>
-                    {STATUS_LABELS[p.status] ?? p.status}
+                  <div className="card-title-wrap">
+                    <span className="card-title">{p.name}</span>
+                    {p.customer && <span className="card-customer">客户 · {p.customer}</span>}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    {p.needs_human_review && (
+                      <span className="badge tone-warning">待人工确认</span>
+                    )}
+                    <span className={`badge tone-${statusTone(p.status)}`}>
+                      {STATUS_LABELS[p.status] ?? p.status}
+                    </span>
+                  </div>
+                </div>
+
+                {p.description && <p className="card-desc">{p.description}</p>}
+
+                <div className="card-meta">
+                  <span className="meta-chip">#{p.id}</span>
+                  {p.technology_type && <span className="meta-chip">{p.technology_type}</span>}
+                  <span className="meta-chip">
+                    优先级 {PRIORITY_LABELS[p.priority] ?? p.priority}
                   </span>
                 </div>
-                {p.description && <div className="card-desc">{p.description}</div>}
-                <div className="card-meta">
-                  <span>ID {p.id}</span>
-                  {p.customer && <span>客户 {p.customer}</span>}
-                  {p.technology_type && <span>{p.technology_type}</span>}
-                  <span>优先级 {PRIORITY_LABELS[p.priority] ?? p.priority}</span>
-                </div>
-                <div className="progress-row">
-                  <div className="progress-bar">
+
+                <div className="card-progress">
+                  <div className="card-progress-head">
+                    <span>阶段进度</span>
+                    <strong>
+                      {STATUS_LABELS[p.status] ?? p.status} ·{' '}
+                      {p.status === 'cancelled' ? '—' : `${stageIndex(p.status) + 1}/${STAGES.length}`}
+                    </strong>
+                  </div>
+                  <div className="progress-track">
                     <div
                       className="progress-fill"
                       style={{ width: `${stageProgress(p.status)}%` }}
                     />
                   </div>
-                  <span className="progress-label">
-                    {STATUS_LABELS[p.status] ?? p.status}
-                  </span>
                 </div>
+
                 <div className="card-stats">
-                  <span>任务 {p.task_completed}/{p.task_total}</span>
-                  <span>失败 {p.task_failed}</span>
-                  <span>产物 {p.artifact_count}</span>
-                  <span>执行 {p.agent_run_count}</span>
+                  <div className="card-stat">
+                    <div className="card-stat-value">
+                      {p.task_completed}/{p.task_total}
+                    </div>
+                    <div className="card-stat-label">任务完成</div>
+                  </div>
+                  <div className="card-stat">
+                    <div className={`card-stat-value${p.task_failed > 0 ? ' danger' : ''}`}>
+                      {p.task_failed}
+                    </div>
+                    <div className="card-stat-label">失败任务</div>
+                  </div>
+                  <div className="card-stat">
+                    <div className="card-stat-value">{p.artifact_count}</div>
+                    <div className="card-stat-label">产物</div>
+                  </div>
+                  <div className="card-stat">
+                    <div className="card-stat-value">{p.agent_run_count}</div>
+                    <div className="card-stat-label">Agent 执行</div>
+                  </div>
                 </div>
+
                 <div className="card-event">
                   {p.latest_event ? (
                     <>
-                      <span className="event-type">{p.latest_event.event_type}</span>{' '}
-                      {p.latest_event.message}
+                      <span className={`severity-dot severity-${p.latest_event.severity}`} />
+                      <span className="event-type">{p.latest_event.event_type}</span>
+                      <span className="event-message">{p.latest_event.message}</span>
                     </>
                   ) : (
                     <span className="muted">暂无事件</span>
                   )}
                 </div>
+
                 <div className="card-footer">
-                  <span className="muted">创建于 {formatTime(p.created_at)}</span>
+                  <span>更新于 {formatTime(p.updated_at ?? p.created_at)}</span>
                   <span className="enter-link">查看仪表盘 →</span>
                 </div>
               </a>

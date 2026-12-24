@@ -23,7 +23,9 @@ export interface ProjectOverview {
   status: string;
   priority: string;
   technology_type: string | null;
+  needs_human_review: boolean;
   created_at: string | null;
+  updated_at: string | null;
   task_total: number;
   task_completed: number;
   task_failed: number;

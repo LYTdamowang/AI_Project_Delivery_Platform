@@ -16,6 +16,7 @@ import {
   STATUS_LABELS,
   TASK_STATUS_LABELS,
   TASK_TYPES,
+  statusTone,
 } from '../utils';
 
 function stageClass(stageKey: string, current: string): string {
@@ -131,18 +132,19 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
 
       <div className="dashboard-header">
         <h2>{project.name}</h2>
-        <span className={`badge status-${project.status}`}>
+        <span className={`badge tone-${statusTone(project.status)}`}>
           {STATUS_LABELS[project.status] ?? project.status}
         </span>
-        <span className="live-dot" title="实时事件已连接">● 实时</span>
+        <span className="live-dot" title="实时事件已连接">实时</span>
       </div>
-      <p className="muted">
-        项目 ID: {project.id} · 技术类型: {project.technology_type ?? '未设置'} · 工作区:{' '}
-        {project.project_path ?? '—'}
-      </p>
+      <div className="dashboard-sub">
+        <span>项目 ID {project.id}</span>
+        <span>技术类型 {project.technology_type ?? '未设置'}</span>
+        <span>工作区 <span className="mono">{project.project_path ?? '—'}</span></span>
+      </div>
       {error && <div className="error">{error}</div>}
 
-      <section>
+      <section className="panel">
         <h3>阶段进度</h3>
         <ol className="stepper">
           {STAGES.map((s) => (
@@ -153,22 +155,22 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
         </ol>
       </section>
 
-      <section className="stats">
-        <div className="stat">
-          <div className="stat-num">{tasks.total}</div>
-          <div>任务总数</div>
+      <section className="kpi-grid">
+        <div className="kpi">
+          <div className="kpi-value">{tasks.total}</div>
+          <div className="kpi-label">任务总数</div>
         </div>
-        <div className="stat">
-          <div className="stat-num">{tasks.completed}</div>
-          <div>已完成任务</div>
+        <div className="kpi">
+          <div className="kpi-value">{tasks.completed}</div>
+          <div className="kpi-label">已完成任务</div>
         </div>
-        <div className="stat">
-          <div className="stat-num">{tasks.failed}</div>
-          <div>失败任务</div>
+        <div className="kpi">
+          <div className={`kpi-value${tasks.failed > 0 ? ' danger' : ''}`}>{tasks.failed}</div>
+          <div className="kpi-label">失败任务</div>
         </div>
-        <div className="stat">
-          <div className="stat-num">{agent_runs.total}</div>
-          <div>Agent 执行</div>
+        <div className="kpi">
+          <div className="kpi-value">{agent_runs.total}</div>
+          <div className="kpi-label">Agent 执行</div>
         </div>
       </section>
 

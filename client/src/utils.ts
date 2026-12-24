@@ -59,3 +59,11 @@ export const DOCUMENT_TYPES: { value: string; label: string }[] = [
   { value: 'delivery', label: '交付文档' },
   { value: 'demo', label: 'Demo' },
 ];
+
+/** 项目状态 → 徽章色调（good / accent / warning / critical / neutral） */
+export function statusTone(status: string): 'good' | 'accent' | 'warning' | 'critical' | 'neutral' {
+  if (status === 'completed') return 'good';
+  if (status === 'cancelled' || status === 'initializing') return 'neutral';
+  if (status === 'requirement_review' || status === 'design_review') return 'warning';
+  return 'accent';
+}
