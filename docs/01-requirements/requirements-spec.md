@@ -100,6 +100,21 @@
 
 - 指标：单项目交付时间、人工介入次数、首次测试通过率、平均返工次数、文档完整率、模板复用率、单项目人工工时、Token/成本。
 
+### FR-11 GitHub 仓库集成
+
+- 平台自身代码和每个受管项目都可以关联一个 GitHub 仓库（关联已有仓库或由平台新建）。GitHub 是代码的权威来源，本地仓库只作为 Codex 执行、构建和测试用的工作副本。
+- 版本管理操作走 GitHub：仓库关联/创建、clone、分支创建、推送、Pull Request、PR 评论回写、合并。每个任务或 Agent Run 对应一个分支和一个 PR；V0.2 的 Git Worktree 隔离以 GitHub 分支为基础。
+- FR-09 里的「人工确认代码差异」可以直接通过 PR Diff 和 Review 完成。
+- 高风险操作需要审批：force push、删除分支或仓库、合并到主分支、修改仓库可见性。
+- 预留：GitHub Issues 映射任务；GitHub Actions 运行 CI，并把结果回写到质量中心。
+- 凭据：使用 gh CLI 登录或 Fine-grained PAT，按最小权限授权，保存在本地凭据存储中，不写入仓库、配置文件和日志。
+- 防外泄：平台为受管项目新建仓库时默认设为私有，推送前做敏感信息扫描。平台自身仓库是例外，按 OPEN-04 的决定设为公开。
+- 仓库分离：平台仓库只放平台自身的代码和文档，受管项目使用各自的仓库。目标项目代码只能放在 `workspaces/` 下（已加入 `.gitignore`）。GitProvider 推送前要校验目标 remote，禁止把受管项目内容推到平台仓库。
+- 通过 GitProvider 接口实现，预留 GitLab / Gitee / 纯本地 Git 的实现。
+- 新增事件：repo.linked、branch.created、repo.pushed、pr.created、pr.reviewed、pr.merged，每个事件都关联项目、任务和 Agent Run。
+- AC-11-1：一个任务从建分支到 PR 合并的全过程，都能在平台里追溯到对应的 Task 和 Agent Run。
+- AC-11-2：未登录、无权限或网络不可用时给出明确提示，不能静默回退到只在本地提交。
+
 ## 5. 非功能需求
 
 - 本地单用户，V1 不实现账号与权限体系。

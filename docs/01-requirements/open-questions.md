@@ -6,3 +6,16 @@
 | OPEN-02 | AI 行为约束文档的形式：Markdown / 手动 Prompt / 全局或项目 AGENTS.md | FR-04 Policy Manager | PolicySource 接口，先按五层规则加载 assets/rules 下的 Markdown | 待用户提供（下周） |
 | OPEN-03 | Codex 使用规范，以及是否允许自动化程序访问项目目录、执行终端命令、运行测试、操作浏览器；需要脱敏的项目实例 | FR-03 执行器、沙箱与审批策略 | AgentExecutor 抽象 + 可配置的 sandbox / approval 策略 | 待用户提供（下周） |
 | TBD-04 | Codex SDK / codex exec 的实际参数、输出事件格式、会话恢复方式 | FR-03 执行器实现 | 进入 V0.1 编码前，按当时官方文档核实，并写入 ADR | 技术核实项（我方） |
+| OPEN-04 | GitHub 仓库地址和账号/组织；认证方式（gh CLI / PAT）；仓库可见性；公司项目代码是否允许推送到 GitHub（与「公司内部资料不得外泄」的关系）；平台自身仓库和受管项目仓库是否分开 | FR-11 GitHub 集成 | GitProvider 接口，先实现 GitHub | 已确认（2026-12-24），见下方记录 |
+
+## 已确认事项记录
+
+### OPEN-04 GitHub 仓库（2026-12-24 确认）
+
+- **仓库**：在 `LYTdamowang` 账号下新建 `AI_Project_Delivery_Platform`，作为 `origin`。
+- **可见性**：公开。新建前已扫描工作区和提交历史，没有发现密钥或敏感文件。
+- **认证方式**：gh CLI，token 存在系统凭据管理器（keyring）里，由 gh 自动刷新。
+- **仓库分离**：平台仓库只放平台自身的代码和文档。用平台做的公司项目都用各自的 Git 仓库，平台只负责 clone、修改、提交、推送到那些仓库。
+- **设计约束**：目标项目代码只能放在 `workspaces/` 下（已加入 `.gitignore`），不得写回平台仓库。GitProvider 的实现必须校验推送目标，禁止把受管项目内容推到平台仓库的 remote。
+- **网络**：默认直连推送。失败时只在那一条命令里临时加 `-c http.https://github.com.proxy=...`，不改全局 `.gitconfig`。
+- **公开仓库注意事项**：每次提交都会马上公开。提交前要确认没有 `.env`、密钥、日志、测试产物，也没有公司名称或内部流程信息。

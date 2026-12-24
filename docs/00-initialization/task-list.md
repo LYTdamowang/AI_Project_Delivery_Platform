@@ -19,10 +19,11 @@
 | V0.1-04 | AgentExecutor 抽象 + Codex CLI 执行器 + Mock 执行器（用于测试） | FR-03 |
 | V0.1-05 | 项目 / 任务 / Agent Run / 事件 API | FR-01、FR-03、FR-09 |
 | V0.1-06 | 单元测试与集成测试，输出测试报告 | FR-07 |
+| V0.1-07 | GitProvider 接口 + GitHub 实现（关联/创建仓库、推送）；本平台仓库关联 GitHub 远程 | FR-11 |
 
 ## 后续版本
 
-- V0.2：多项目调度器、任务 DAG、并发控制、Git Worktree 隔离、模板匹配
+- V0.2：多项目调度器、任务 DAG、并发控制、Git Worktree 隔离、模板匹配、基于 GitHub 分支 + PR 的任务交付流程
 - V0.3：技术栈识别、Adapter 生成与验证、环境检测、自动构建与测试
 - V0.4：React 前端（看板、工作流、监控、日志、Diff）、WebSocket/SSE、暂停/恢复
 - V0.5：修复循环与熔断、Playwright 截图、Demo、文档与交付包
