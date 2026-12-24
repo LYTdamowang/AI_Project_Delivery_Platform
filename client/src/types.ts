@@ -73,6 +73,9 @@ export interface TaskItem {
   task_type: string;
   status: string;
   priority: number;
+  created_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
 }
 
 export interface ProjectStatus {

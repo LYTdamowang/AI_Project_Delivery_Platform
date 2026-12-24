@@ -190,3 +190,16 @@ V0.4-03 ✅、V0.4-04 ✅ 完成。**V0.4 全部完成。**
 - 前端产物查看器新增「下载源文件」按钮
 - 修复 Markdown 表格不渲染：安装 `remark-gfm` 并配置 `remarkPlugins`；补充表格/代码块样式
 - 测试：`test_v04_dashboard.py` 新增 download 2 用例；全量 141/141 通过
+
+---
+
+## 追加：面板限高滚动 + 悬浮抽屉详情（2026-12-24，用户反馈）
+
+用户反馈：任务栏、产物栏、最近事件栏会无限向下延伸，建议「悬浮卡片，点哪个才看哪个详情」。
+
+- 新增 `client/src/components/Drawer.tsx`：右侧悬浮抽屉（遮罩 + 标题 + 关闭）
+- 任务列表、产物网格、事件时间线加 `.panel-scroll`（限高 320px，内部滚动）
+- 任务行点击 → 任务详情抽屉（新增 task_list 时间字段：created_at/started_at/completed_at）+ 操作按钮
+- 产物卡片点击 → 产物详情抽屉（查看器 + 下载源文件）
+- 最近事件栏只显示最近 8 条，「查看全部」→ 抽屉展示全部事件（`fetchEvents` 调 `/events?limit=100`）
+- 截图更新：`v04-dashboard.png`（限高滚动 + 查看全部）、`v04-artifact-viewer.png`（抽屉形式）

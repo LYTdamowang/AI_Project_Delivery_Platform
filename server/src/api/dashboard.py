@@ -75,6 +75,9 @@ def project_status(project_id: int, db: Session = Depends(get_db)):
                 "task_type": t.task_type,
                 "status": t.status,
                 "priority": t.priority,
+                "created_at": t.created_at.isoformat() if t.created_at else None,
+                "started_at": t.started_at.isoformat() if t.started_at else None,
+                "completed_at": t.completed_at.isoformat() if t.completed_at else None,
             }
             for t in sorted(tasks, key=lambda x: x.id)
         ],

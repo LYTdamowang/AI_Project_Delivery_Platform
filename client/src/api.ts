@@ -39,6 +39,10 @@ export function fetchArtifactContent(artifactId: number): Promise<ArtifactConten
   return request<ArtifactContent>(`${BASE}/artifacts/${artifactId}/content`);
 }
 
+export function fetchEvents(projectId: number, limit = 100): Promise<import('./types').EventItem[]> {
+  return request(`${BASE}/events?project_id=${projectId}&limit=${limit}`);
+}
+
 export function pauseTask(taskId: number): Promise<unknown> {
   return request(`${BASE}/tasks/${taskId}/pause`, { method: 'POST' });
 }

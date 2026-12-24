@@ -3,12 +3,14 @@ import {
   cancelTask,
   createArtifact,
   createTask,
+  fetchEvents,
   fetchProjectStatus,
   pauseTask,
   resumeTask,
 } from '../api';
 import type { ArtifactItem, EventItem, ProjectStatus, TaskItem } from '../types';
 import ArtifactViewer from '../components/ArtifactViewer';
+import Drawer from '../components/Drawer';
 import EventTimeline from '../components/EventTimeline';
 import {
   DOCUMENT_TYPES,
@@ -16,6 +18,7 @@ import {
   STATUS_LABELS,
   TASK_STATUS_LABELS,
   TASK_TYPES,
+  formatTime,
   statusTone,
 } from '../utils';
 
@@ -28,11 +31,18 @@ function stageClass(stageKey: string, current: string): string {
   return 'stage-pending';
 }
 
+const RECENT_EVENTS_SHOWN = 8;
+
 export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const [status, setStatus] = useState<ProjectStatus | null>(null);
   const [error, setError] = useState('');
-  const [selectedArtifact, setSelectedArtifact] = useState<ArtifactItem | null>(null);
   const [liveEvents, setLiveEvents] = useState<EventItem[]>([]);
+
+  // 悬浮抽屉状态
+  const [selectedArtifact, setSelectedArtifact] = useState<ArtifactItem | null>(null);
+  const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+  const [showAllEvents, setShowAllEvents] = useState(false);
+  const [allEvents, setAllEvents] = useState<EventItem[] | null>(null);
 
   // 新建任务表单
   const [taskName, setTaskName] = useState('');
@@ -55,6 +65,8 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     setStatus(null);
     setError('');
     setLiveEvents([]);
+    setSelectedArtifact(null);
+    setSelectedTask(null);
     load();
   }, [projectId]);
 
@@ -80,6 +92,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     try {
       await action(id);
       load();
+      setSelectedTask(null);
     } catch (e) {
       setError(String(e));
     }
@@ -114,6 +127,14 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     } catch (err) {
       setError(String(err));
     }
+  };
+
+  const openAllEvents = () => {
+    setShowAllEvents(true);
+    setAllEvents(null);
+    fetchEvents(projectId, 100)
+      .then(setAllEvents)
+      .catch((e) => setError(String(e)));
   };
 
   if (error && !status) return <div className="error">{error}</div>;
@@ -176,7 +197,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
 
       <div className="dashboard-grid">
         <div className="dashboard-main">
-          {/* 任务：主操作区 */}
+          {/* 任务：主操作区（限高滚动，点击看详情抽屉） */}
           <section className="panel">
             <div className="panel-header">
               <h3>任务</h3>
@@ -199,9 +220,9 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             {task_list.length === 0 ? (
               <p className="muted">暂无任务，用右上角表单添加</p>
             ) : (
-              <div className="task-list">
-                {task_list.map((t: TaskItem) => (
-                  <div key={t.id} className="task-item">
+              <div className="task-list panel-scroll">
+                {task_list.map((t) => (
+                  <div key={t.id} className="task-item clickable" onClick={() => setSelectedTask(t)}>
                     <div className="task-info">
                       <div className="task-name">{t.name}</div>
                       <div className="task-meta">
@@ -212,7 +233,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                     <span className={`task-status task-status-${t.status}`}>
                       {TASK_STATUS_LABELS[t.status] ?? t.status}
                     </span>
-                    <div className="task-actions">
+                    <div className="task-actions" onClick={(e) => e.stopPropagation()}>
                       {(t.status === 'pending' || t.status === 'running') && (
                         <button
                           className="btn btn-secondary btn-sm"
@@ -244,7 +265,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             )}
           </section>
 
-          {/* 文档与产物：主操作区 */}
+          {/* 文档与产物：主操作区（限高滚动，点击弹抽屉查看） */}
           <section className="panel">
             <div className="panel-header">
               <h3>文档与产物</h3>
@@ -285,11 +306,11 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             {artifacts.length === 0 ? (
               <p className="muted">暂无产物，点「+ 登记产物」添加</p>
             ) : (
-              <div className="artifact-grid">
+              <div className="artifact-grid panel-scroll">
                 {artifacts.map((a) => (
                   <div
                     key={a.id}
-                    className={`artifact-card${selectedArtifact?.id === a.id ? ' selected' : ''}`}
+                    className="artifact-card"
                     onClick={() => setSelectedArtifact(a)}
                   >
                     <div className={`doc-type doc-type-${a.document_type}`}>
@@ -302,19 +323,93 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                 ))}
               </div>
             )}
-            {selectedArtifact && (
-              <ArtifactViewer artifact={selectedArtifact} onClose={() => setSelectedArtifact(null)} />
-            )}
           </section>
         </div>
 
         <aside className="dashboard-side">
           <section className="panel">
-            <h3>最近事件</h3>
-            <EventTimeline events={events} />
+            <div className="panel-header">
+              <h3>最近事件</h3>
+              <button className="btn btn-secondary btn-sm" onClick={openAllEvents}>
+                查看全部
+              </button>
+            </div>
+            <div className="panel-scroll">
+              <EventTimeline events={events.slice(0, RECENT_EVENTS_SHOWN)} />
+            </div>
           </section>
         </aside>
       </div>
+
+      {/* 悬浮抽屉：产物详情 */}
+      {selectedArtifact && (
+        <Drawer title={selectedArtifact.document_name} onClose={() => setSelectedArtifact(null)}>
+          <ArtifactViewer artifact={selectedArtifact} />
+        </Drawer>
+      )}
+
+      {/* 悬浮抽屉：任务详情 */}
+      {selectedTask && (
+        <Drawer title={selectedTask.name} onClose={() => setSelectedTask(null)}>
+          <div className="detail-grid">
+            <div className="detail-label">ID</div>
+            <div>#{selectedTask.id}</div>
+            <div className="detail-label">类型</div>
+            <div>{selectedTask.task_type}</div>
+            <div className="detail-label">状态</div>
+            <div>
+              <span className={`task-status task-status-${selectedTask.status}`}>
+                {TASK_STATUS_LABELS[selectedTask.status] ?? selectedTask.status}
+              </span>
+            </div>
+            <div className="detail-label">优先级</div>
+            <div>{selectedTask.priority}</div>
+            <div className="detail-label">创建时间</div>
+            <div>{formatTime(selectedTask.created_at)}</div>
+            <div className="detail-label">开始时间</div>
+            <div>{formatTime(selectedTask.started_at)}</div>
+            <div className="detail-label">完成时间</div>
+            <div>{formatTime(selectedTask.completed_at)}</div>
+          </div>
+          <div className="drawer-actions">
+            {(selectedTask.status === 'pending' || selectedTask.status === 'running') && (
+              <button
+                className="btn btn-secondary"
+                onClick={() => runTaskAction(pauseTask, selectedTask.id)}
+              >
+                暂停
+              </button>
+            )}
+            {selectedTask.status === 'paused' && (
+              <button
+                className="btn btn-primary"
+                onClick={() => runTaskAction(resumeTask, selectedTask.id)}
+              >
+                恢复
+              </button>
+            )}
+            {selectedTask.status !== 'completed' && selectedTask.status !== 'cancelled' && (
+              <button
+                className="btn btn-danger"
+                onClick={() => runTaskAction(cancelTask, selectedTask.id)}
+              >
+                取消任务
+              </button>
+            )}
+          </div>
+        </Drawer>
+      )}
+
+      {/* 悬浮抽屉：全部事件 */}
+      {showAllEvents && (
+        <Drawer title="全部事件" onClose={() => setShowAllEvents(false)}>
+          {allEvents === null ? (
+            <p className="muted">加载中…</p>
+          ) : (
+            <EventTimeline events={allEvents} />
+          )}
+        </Drawer>
+      )}
     </div>
   );
 }

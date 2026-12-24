@@ -4,13 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { fetchArtifactContent } from '../api';
 import type { ArtifactContent, ArtifactItem } from '../types';
 
-export default function ArtifactViewer({
-  artifact,
-  onClose,
-}: {
-  artifact: ArtifactItem;
-  onClose: () => void;
-}) {
+export default function ArtifactViewer({ artifact }: { artifact: ArtifactItem }) {
   const [data, setData] = useState<ArtifactContent | null>(null);
   const [error, setError] = useState('');
 
@@ -26,22 +20,17 @@ export default function ArtifactViewer({
 
   return (
     <div className="artifact-viewer">
-      <div className="viewer-header">
-        <strong>{artifact.document_name}</strong>
+      <div className="viewer-actions">
         <span className="muted">{artifact.file_path}</span>
         <a
           className="btn btn-secondary btn-sm"
           href={`/api/v1/artifacts/${artifact.id}/download`}
-          style={{ marginLeft: 'auto' }}
         >
           下载源文件
         </a>
-        <button className="btn btn-secondary btn-sm" onClick={onClose} style={{ marginLeft: 0 }}>
-          关闭
-        </button>
       </div>
       {error && <div className="error">{error}</div>}
-      {!data && !error && <p>加载中…</p>}
+      {!data && !error && <p className="muted">加载中…</p>}
       {data && !data.exists && <p className="muted">文件不存在：{data.file_path}</p>}
       {data && data.exists && data.content !== null && (
         isMarkdown ? (
