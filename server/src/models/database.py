@@ -27,7 +27,7 @@ class Project(Base):
     due_date = Column(DateTime, nullable=True)
 
     # 技术信息
-    technology_type = Column(String(100), nullable=True)  # java, go, web, android, ios, ai
+    technology_type = Column(String(100), nullable=True)  # AI 识别出的技术栈标识，自由字符串，不做枚举限制
     technology_stack = Column(JSON, nullable=True)  # 详细技术栈信息
 
     # 路径信息
@@ -187,7 +187,7 @@ class TechnologyAdapter(Base):
     __tablename__ = "technology_adapters"
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(100), nullable=False)  # java, go, web, android, ios
+    name = Column(String(100), nullable=False)  # 由 AI 生成的 Adapter 名称，不限定技术栈范围
     version = Column(String(50), default="1.0")
 
     # 支持的技术栈

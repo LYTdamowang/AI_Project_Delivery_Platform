@@ -29,7 +29,9 @@ class Settings(BaseSettings):
     codex_executor: str = Field(default="cli")  # cli | sdk | mock
     codex_cli_path: str = Field(default="codex")
     codex_sandbox_mode: str = Field(default="workspace-write")
-    codex_api_key: Optional[str] = Field(default=None)
+    codex_auth_mode: str = Field(default="chatgpt")  # chatgpt（复用 codex login 的 Plus 账号登录态，默认）| api_key
+    codex_api_key: Optional[str] = Field(default=None)  # 仅 codex_auth_mode=api_key 时使用
+    codex_max_concurrency: int = Field(default=1)  # 受 Plus 用量上限约束
 
     # 项目根目录
     project_root: str = Field(default="")
