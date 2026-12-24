@@ -116,6 +116,9 @@
 | POST | `/projects/{id}/cancel` | 取消项目 |
 | POST | `/projects/{id}/review` | 人工确认（`?approved=true/false`）|
 | POST | `/scheduler/{project_id}/tick` | 执行一轮任务调度（DAG 就绪 + 并发控制）|
+| POST | `/projects/{id}/repo` | 关联 GitHub 仓库（`?repo_url=`，写 `repo.linked` 事件）|
+| POST | `/projects/{id}/tasks/{task_id}/deliver` | 任务交付：Worktree 分支 → 提交 → 推送 → 建 PR |
+| POST | `/projects/{id}/tasks/{task_id}/pr/review` | 评审任务 PR（`?approved=true/false`，通过则合并）|
 | POST | `/templates/seed-demo` | 导入 demo 模板（OPEN-01 前占位，幂等）|
 | GET | `/templates/match` | 模板匹配（`?technology_type=&language=&framework=`）|
 | POST | `/tasks/{id}/cancel` | 取消任务（V0.2 后续）|

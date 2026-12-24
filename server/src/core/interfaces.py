@@ -114,6 +114,7 @@ class GitProvider(Protocol):
         repo_url: str,
         branch: str,
         force: bool = False,
+        approved: bool = False,
     ) -> None:
         """推送到远程；推送前校验路径/目标仓库/敏感信息，force 需审批。"""
         ...
@@ -129,7 +130,7 @@ class GitProvider(Protocol):
         """创建 PR（AC-11-1：每个任务对应一个分支和一个 PR）。"""
         ...
 
-    async def merge_pr(self, repo_url: str, pr_number: int) -> None:
+    async def merge_pr(self, repo_url: str, pr_number: int, approved: bool = False) -> None:
         """合并 PR（高风险操作，需审批）。"""
         ...
 

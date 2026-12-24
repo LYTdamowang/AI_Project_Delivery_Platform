@@ -110,13 +110,31 @@ class WorkspaceInitService:
 
     @staticmethod
     def _git_init(workspace: Path) -> bool:
-        """在工作区执行 git init；失败不抛异常，返回 False 由调用方记录事件。"""
+        """在工作区执行 git init 并生成初始提交；失败不抛异常，返回 False 由调用方记录事件。"""
         if (workspace / ".git").exists():
             return True
         try:
             subprocess.run(
                 ["git", "init", "-q"],
                 cwd=workspace,
+                capture_output=True,
+                check=True,
+                timeout=30,
+            )
+            # 初始提交：让工作区仓库有 HEAD，供后续 Worktree / 分支 / 推送操作使用
+            subprocess.run(
+                ["git", "-C", str(workspace), "add", "-A"],
+                capture_output=True,
+                check=True,
+                timeout=30,
+            )
+            subprocess.run(
+                [
+                    "git", "-C", str(workspace),
+                    "-c", "user.name=AI Project Delivery Platform",
+                    "-c", "user.email=platform@local",
+                    "commit", "-q", "-m", "chore: 初始化工作区骨架",
+                ],
                 capture_output=True,
                 check=True,
                 timeout=30,

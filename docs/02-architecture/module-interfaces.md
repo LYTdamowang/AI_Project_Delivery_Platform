@@ -237,7 +237,8 @@ class GitProvider(Protocol):
         local_path: str,
         repo_url:   str,
         branch:     str,
-        force:      bool = False,  # force=True 为高风险操作，需审批
+        force:      bool = False,   # force=True 为高风险操作，需审批
+        approved:   bool = False,   # 人工审批标记（force push 必须为 True）
     ) -> None:
         """
         推送到远程。
@@ -256,8 +257,8 @@ class GitProvider(Protocol):
         """创建 PR，返回 PR 信息。每个 Task/AgentRun 对应一个 PR（AC-11-1）。"""
         ...
 
-    async def merge_pr(self, repo_url: str, pr_number: int) -> None:
-        """合并 PR。高风险操作，需审批。"""
+    async def merge_pr(self, repo_url: str, pr_number: int, approved: bool = False) -> None:
+        """合并 PR。高风险操作，需审批（approved=True）。"""
         ...
 ```
 

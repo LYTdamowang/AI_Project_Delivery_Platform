@@ -6,10 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from models.database import Event, Project
+from models.database import Event, Project, Task
 from schemas import (
     ProjectCreate, ProjectResponse, ProjectUpdate, ResponseModel,
 )
+from providers.github import GitProviderError, GitHubProvider, HighRiskOperationError
+from services.pr_flow import PRFlowError, TaskDeliveryFlow
 from services.workflow_engine import (
     GateCheckFailed,
     InvalidTransitionError,
@@ -17,8 +19,14 @@ from services.workflow_engine import (
     WorkflowEngine,
 )
 from services.workspace_init import WorkspaceInitService
+from services.worktree import WorktreeError, WorktreeManager
 
 router = APIRouter()
+
+
+def get_git_provider() -> GitHubProvider:
+    """FastAPI 依赖：GitProvider 实例（测试可通过 dependency_overrides 替换）"""
+    return GitHubProvider()
 
 
 @router.get("", response_model=list[ProjectResponse])
@@ -168,3 +176,82 @@ def cancel_project(project_id: int, db: Session = Depends(get_db)):
             status_code=409,
             detail={"code": "INVALID_STATUS_TRANSITION", "message": str(exc)},
         )
+
+
+# ─── GitHub 仓库关联与任务交付流程（V0.2-05，FR-11）──────────────────────────
+
+@router.post("/{project_id}/repo", response_model=ProjectResponse)
+def link_repo(project_id: int, repo_url: str, db: Session = Depends(get_db)):
+    """为项目关联 GitHub 仓库（写 repo.linked 事件）"""
+    project = db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="项目不存在")
+    project.git_repository = repo_url
+    db.add(Event(
+        project_id=project.id,
+        event_type="repo.linked",
+        severity="info",
+        message=f"关联仓库: {repo_url}",
+        details={"repo_url": repo_url},
+        context={},
+    ))
+    db.commit()
+    db.refresh(project)
+    return project
+
+
+@router.post("/{project_id}/tasks/{task_id}/deliver")
+async def deliver_task(
+    project_id: int,
+    task_id: int,
+    base: str = "main",
+    db: Session = Depends(get_db),
+    provider: GitHubProvider = Depends(get_git_provider),
+):
+    """任务交付：任务分支/Worktree → 提交 → 推送 → 创建 PR（AC-11-1）"""
+    task = db.get(Task, task_id)
+    if task is None or task.project_id != project_id:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    project = db.get(Project, project_id)
+    worktree_manager = (
+        WorktreeManager(project.project_path) if project and project.project_path else None
+    )
+    flow = TaskDeliveryFlow(db, provider, worktree_manager=worktree_manager)
+    try:
+        result = await flow.deliver_task(task_id, base=base)
+    except PRFlowError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except (GitProviderError, WorktreeError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    return {
+        "task_id": result.task_id,
+        "branch": result.branch,
+        "pr_number": result.pr_number,
+        "pr_url": result.pr_url,
+    }
+
+
+@router.post("/{project_id}/tasks/{task_id}/pr/review")
+async def review_task_pr(
+    project_id: int,
+    task_id: int,
+    approved: bool,
+    db: Session = Depends(get_db),
+    provider: GitHubProvider = Depends(get_git_provider),
+):
+    """评审任务 PR：通过则合并（高风险审批），打回则不合并"""
+    task = db.get(Task, task_id)
+    if task is None or task.project_id != project_id:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    project = db.get(Project, project_id)
+    worktree_manager = (
+        WorktreeManager(project.project_path) if project and project.project_path else None
+    )
+    flow = TaskDeliveryFlow(db, provider, worktree_manager=worktree_manager)
+    try:
+        await flow.review_pr(task_id, approved)
+    except PRFlowError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except (GitProviderError, HighRiskOperationError, WorktreeError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    return {"task_id": task_id, "approved": approved}
