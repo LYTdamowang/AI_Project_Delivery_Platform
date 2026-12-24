@@ -5,9 +5,35 @@ V0.5 任务级模型测试：
 - 并行策略：files_scope 不相交才并行，未声明则串行
 """
 
+import asyncio
+
 import pytest
 
+from api import scheduler as scheduler_api
 from core.config import settings
+from core.interfaces import ExecutionResult, ExecutionStatus
+
+
+class ConcurrencyProbeExecutor:
+    """探针执行器：记录同时执行的最大并发数"""
+
+    def __init__(self, delay: float = 0.05) -> None:
+        self.delay = delay
+        self.active = 0
+        self.max_active = 0
+
+    async def execute(self, ctx):
+        self.active += 1
+        self.max_active = max(self.max_active, self.active)
+        await asyncio.sleep(self.delay)
+        self.active -= 1
+        return ExecutionResult(status=ExecutionStatus.COMPLETED, output="ok")
+
+    async def cancel(self, run_id: int) -> bool:
+        return True
+
+    def is_authenticated(self) -> bool:
+        return True
 
 
 def make_project(client, **kwargs) -> dict:
@@ -128,3 +154,29 @@ class TestParallelPolicy:
         assert tick(client, p["id"]) == [a["id"]]
         # 下一轮 B 才能跑
         assert tick(client, p["id"]) == [b["id"]]
+
+
+class TestRealParallelExecution:
+    """asyncio.gather：同批任务的 executor.execute 真正并发执行"""
+
+    def test_disjoint_tasks_run_concurrently(self, client, mock_mode, monkeypatch):
+        probe = ConcurrencyProbeExecutor()
+        monkeypatch.setattr(scheduler_api, "get_executor", lambda name: probe)
+        p = make_project(client)
+        make_task(client, p["id"], name="A", files_scope=["src/a/"])
+        make_task(client, p["id"], name="B", files_scope=["src/b/"])
+
+        started = tick(client, p["id"])
+        assert len(started) == 2
+        assert probe.max_active == 2, "同批任务应真正并发执行"
+
+    def test_overlapping_tasks_run_serially(self, client, mock_mode, monkeypatch):
+        probe = ConcurrencyProbeExecutor()
+        monkeypatch.setattr(scheduler_api, "get_executor", lambda name: probe)
+        p = make_project(client)
+        make_task(client, p["id"], name="A", files_scope=["src/shared/"])
+        make_task(client, p["id"], name="B", files_scope=["src/shared/"])
+
+        started = tick(client, p["id"])
+        assert len(started) == 1
+        assert probe.max_active == 1

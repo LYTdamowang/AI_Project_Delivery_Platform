@@ -12,12 +12,13 @@ Scheduler — 任务 DAG 调度器（V0.2，FR-02 / docs/02-architecture/workflo
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, UTC
 
 from sqlalchemy.orm import Session
 
 from core.config import settings
-from core.interfaces import AgentExecutor, ExecutionContext, ExecutionStatus
+from core.interfaces import AgentExecutor, ExecutionContext, ExecutionResult, ExecutionStatus
 from models.database import AgentRun, Event, Project, Task
 
 # task_type → agent_type 映射
@@ -127,13 +128,47 @@ class Scheduler:
 
         ready = ready_tasks(self.db, project_id)
         batch = _select_parallel_batch(ready, capacity)
-        started: list[int] = []
-        for task in batch:
-            await self._run_task(project, task)
-            started.append(task.id)
-        return started
+        if not batch:
+            return []
 
-    async def _run_task(self, project: Project, task: Task) -> None:
+        # 1) 顺序准备（共用 db session，不能并发写）：置 running、建 AgentRun、写事件
+        prepared: list[tuple[Task, AgentRun, str]] = []
+        for task in batch:
+            run, agent_type = self._prepare_task(project, task)
+            prepared.append((task, run, agent_type))
+        self.db.commit()
+
+        # 2) 真正并发执行：同批任务的 executor.execute 同时跑
+        contexts = [
+            ExecutionContext(
+                run_id=run.id,
+                project_id=project.id,
+                task_id=task.id,
+                workspace_path=project.project_path or "",
+                prompt=task.description or task.name,
+                agent_type=agent_type,
+            )
+            for task, run, agent_type in prepared
+        ]
+        raw_results = await asyncio.gather(
+            *(self.executor.execute(ctx) for ctx in contexts),
+            return_exceptions=True,
+        )
+
+        # 3) 顺序收尾：更新状态、写事件、commit
+        for (task, run, agent_type), result in zip(prepared, raw_results):
+            if isinstance(result, Exception):
+                result = ExecutionResult(
+                    status=ExecutionStatus.FAILED,
+                    output="",
+                    error_message=str(result),
+                )
+            self._finish_task(project, task, run, agent_type, result)
+
+        return [task.id for task, _, _ in prepared]
+
+    def _prepare_task(self, project: Project, task: Task) -> tuple[AgentRun, str]:
+        """把任务置为 running、创建 AgentRun、写开始事件（不 commit，由调用方统一提交）"""
         now = datetime.now(UTC)
         task.status = "running"
         task.started_at = now
@@ -166,17 +201,17 @@ class Scheduler:
             task_id=task.id,
             agent_run_id=run.id,
         )
-        self.db.commit()
+        return run, agent_type
 
-        ctx = ExecutionContext(
-            run_id=run.id,
-            project_id=project.id,
-            task_id=task.id,
-            workspace_path=project.project_path or "",
-            prompt=task.description or task.name,
-            agent_type=agent_type,
-        )
-        result = await self.executor.execute(ctx)
+    def _finish_task(
+        self,
+        project: Project,
+        task: Task,
+        run: AgentRun,
+        agent_type: str,
+        result: ExecutionResult,
+    ) -> None:
+        """根据执行结果更新任务/AgentRun 状态并写事件（含重试/熔断/待验收）"""
         finished = datetime.now(UTC)
 
         if result.status == ExecutionStatus.COMPLETED:

@@ -55,3 +55,13 @@
 - 事件：`task.review_required` / `task.accepted` / `task.rejected`
 - 测试：`tests/test_v05_task_model.py` 8 用例；全量 167/167 通过
 - 截图更新（任务抽屉）
+
+### 追加：调度器真正并发执行（2026-12-24）
+
+- `Scheduler.tick` 重构为三段：
+  1. 顺序准备（共用 db session，不能并发写）：置 running、建 AgentRun、写事件、commit
+  2. `asyncio.gather(*(executor.execute(ctx) ...))` 真正并发执行同批任务（`return_exceptions=True`，异常按失败处理）
+  3. 顺序收尾：`_finish_task` 更新状态/事件/commit
+- 测试：`ConcurrencyProbeExecutor` 探针验证——files_scope 不相交的两个任务 `max_active == 2`；
+  范围重叠时 `max_active == 1`（`test_v05_task_model.py` 共 10 用例）
+- 全量 169/169 通过
