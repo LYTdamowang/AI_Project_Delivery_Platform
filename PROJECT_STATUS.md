@@ -13,8 +13,8 @@
 | 01 需求分析 | ✅ | ✅ | FR-01~FR-11 含 AC 编号；OPEN-01~03 预留接口；OPEN-04 已确认 | [requirements-spec](docs/01-requirements/requirements-spec.md) · [open-questions](docs/01-requirements/open-questions.md) · [stage-report](docs/01-requirements/stage-report.md) |
 | 02 技术方案 | ✅ | ✅ | 7 份设计文档 + 5 份 ADR 产出；接口层含 TBD-04 未核实项标注；GAP-01 补偿完成 | [architecture](docs/02-architecture/architecture-overview.md) · [interfaces](docs/02-architecture/module-interfaces.md) · [data-model](docs/02-architecture/data-model.md) · [workflow](docs/02-architecture/workflow-design.md) · [events](docs/02-architecture/event-model.md) · [api](docs/02-architecture/api-design.md) · [ADR×5](docs/02-architecture/adr/ADR-001-sqlite-storage.md) · [stage-report](docs/02-architecture/stage-report.md) |
 | 03 UI 原型 | ⬜ | — | — | — |
-| 04 开发 | ◐ | — | V0.1 核心 API + 工作区初始化 + AgentExecutor 抽象/Mock：34/34 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) |
-| 05 测试 | ◐ | — | 测试 34/34 通过（隔离已修复）；测试报告待落档 | [test_v01_api.py](server/tests/test_v01_api.py) · [test_v01_workspace.py](server/tests/test_v01_workspace.py) |
+| 04 开发 | ◐ | — | V0.1 核心 API + 工作区初始化 + AgentExecutor 抽象/Mock + GitProvider：47/47 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) |
+| 05 测试 | ◐ | — | 测试 47/47 通过（隔离已修复）；测试报告待落档 | [test_v01_api.py](server/tests/test_v01_api.py) · [test_v01_workspace.py](server/tests/test_v01_workspace.py) · [test_v01_git_provider.py](server/tests/test_v01_git_provider.py) |
 | 06 交付 | ⬜ | — | — | — |
 
 ---
@@ -29,7 +29,7 @@
 | V0.1-04 | AgentExecutor 抽象 + Mock 执行器 | ◐ | [interfaces.py](server/src/core/interfaces.py) · [mock.py](server/src/executors/mock.py)（CodexCLI 待 TBD-04）|
 | V0.1-05 | 全部路由模块 | ✅ | [project](server/src/api/project.py) · [task](server/src/api/task.py) · [agent](server/src/api/agent.py) · [event](server/src/api/event.py) · [artifact](server/src/api/artifact.py) · [template](server/src/api/template.py) |
 | V0.1-06 | 单元/集成测试，输出测试报告 | ◐ | [test_v01_api.py](server/tests/test_v01_api.py) · [test_v01_workspace.py](server/tests/test_v01_workspace.py)（34/34 通过，报告待落档）|
-| V0.1-07 | GitProvider 接口 + GitHub 实现 | ⬜ | — |
+| V0.1-07 | GitProvider 接口 + GitHub 实现 | ✅ | [github.py](server/src/providers/github.py) · [interfaces.py](server/src/core/interfaces.py) |
 
 ---
 

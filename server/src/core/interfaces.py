@@ -65,3 +65,71 @@ class AgentExecutor(Protocol):
     def is_authenticated(self) -> bool:
         """检查执行器认证状态（AC-03-3：未认证时调用方给出明确提示，不得静默降级）。"""
         ...
+
+
+# ─── GitProvider（V0.1-07，FR-11）───────────────────────────────────────────
+
+@dataclass
+class RepoInfo:
+    """仓库信息"""
+
+    url: str
+    name: str
+    visibility: str  # public / private
+    default_branch: str = "main"
+
+
+@dataclass
+class PRInfo:
+    """Pull Request 信息"""
+
+    pr_number: int
+    url: str
+    title: str
+    state: str  # open / merged / closed
+
+
+class GitProvider(Protocol):
+    """
+    版本管理接口。
+    实现类：GitHubProvider（gh CLI + git 子进程）。
+    """
+
+    async def create_repo(
+        self,
+        name: str,
+        private: bool = True,
+        description: str = "",
+    ) -> RepoInfo:
+        """创建新仓库（受管项目仓库默认私有，FR-11 防外泄）。"""
+        ...
+
+    async def create_branch(self, repo_url: str, branch: str, from_ref: str = "main") -> str:
+        """创建分支，返回分支名。"""
+        ...
+
+    async def push(
+        self,
+        local_path: str,
+        repo_url: str,
+        branch: str,
+        force: bool = False,
+    ) -> None:
+        """推送到远程；推送前校验路径/目标仓库/敏感信息，force 需审批。"""
+        ...
+
+    async def create_pr(
+        self,
+        repo_url: str,
+        head: str,
+        base: str,
+        title: str,
+        body: str = "",
+    ) -> PRInfo:
+        """创建 PR（AC-11-1：每个任务对应一个分支和一个 PR）。"""
+        ...
+
+    async def merge_pr(self, repo_url: str, pr_number: int) -> None:
+        """合并 PR（高风险操作，需审批）。"""
+        ...
+

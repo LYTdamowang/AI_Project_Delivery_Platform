@@ -81,3 +81,40 @@ V0.1-01、V0.1-05、V0.1-06（部分）通过。V0.1-02（事件 API 记录完�
 
 V0.1-03 ✅ 完成（OPEN-01/02 注入点已预留）。V0.1-04 ◐ 抽象 + Mock 完成，CodexCLI 执行器待 TBD-04 核实。
 
+---
+
+# 阶段报告 — V0.1-07 GitProvider 接口 + GitHubProvider（2026-12-24 续）
+
+## 执行内容
+
+1. `core/interfaces.py`：新增 `RepoInfo`、`PRInfo`、`GitProvider` Protocol（create_repo / create_branch / push / create_pr / merge_pr）。
+2. `providers/github.py`：`GitHubProvider`（gh CLI + git 子进程），实现 FR-11 / ADR-004 安全约束：
+   - 路径校验：只允许推送 `workspaces/` 下的目录
+   - 仓库分离：禁止推送到平台自身仓库（归一化 URL 比较）
+   - 敏感信息扫描：`sk-*` / `gh[pousr]_*` / `AKIA*` 命中即拒绝推送
+   - 高风险操作：force push、merge_pr 需显式 `approved=True`，否则抛 `HighRiskOperationError`
+   - 失败处理：抛 `GitProviderError` 明确提示，不静默回退（AC-11-2）
+   - 网络重试：直连失败且配置 `git_proxy_url` 时，仅对该条命令临时走代理重试一次
+3. `core/config.py`：新增 `gh_cli_path`、`git_executable`、`git_proxy_url`、`platform_repo_url`。
+4. 测试：`tests/test_v01_git_provider.py`（13 个用例，注入假 runner，不访问真实 GitHub）。
+5. 平台仓库关联 GitHub 远程：此前已完成（origin → LYTdamowang/AI_Project_Delivery_Platform）。
+
+## 产生的文件
+
+- `server/src/providers/__init__.py`、`server/src/providers/github.py`
+- `server/tests/test_v01_git_provider.py`
+- 修改：`server/src/core/interfaces.py`、`server/src/core/config.py`
+
+## 测试结果
+
+```
+47 passed, 2 warnings in 5.83s
+```
+
+新增 13 个用例覆盖：路径越界拒绝、平台仓库拒绝、force push 审批、敏感信息扫描拦截、推送命令构造、失败明确报错、代理重试一次、create_repo、create_branch、create_pr、merge_pr 审批、is_authenticated。
+
+## 验收状态
+
+V0.1-07 ✅ 完成。V0.1 全部任务完成（V0.1-02/04/06 为 ◐ 部分项，其余部分属于后续版本或待 TBD-04 核实）。
+
+

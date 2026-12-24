@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     # 技术栈适配配置
     adapter_auto_generate: bool = Field(default=True)
 
+    # Git / GitHub 配置（FR-11 / ADR-004）
+    gh_cli_path: str = Field(default="gh")
+    git_executable: str = Field(default="git")
+    git_proxy_url: str = Field(default="")  # 直连失败时的单命令级代理重试，留空不重试
+    platform_repo_url: str = Field(default="")  # 平台自身仓库地址（留空则读取本仓库 origin）
+
     class Config:
         env_file = ".env"
         case_sensitive = True

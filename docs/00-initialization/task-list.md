@@ -19,7 +19,7 @@
 | V0.1-04 | AgentExecutor 抽象 + Codex CLI 执行器 + Mock 执行器（用于测试） | FR-03 | ◐（抽象 + Mock 已完成；CodexCLI 待 TBD-04 核实）|
 | V0.1-05 | 项目 / 任务 / Agent Run / 事件 API | FR-01、FR-03、FR-09 | ☑ |
 | V0.1-06 | 单元测试与集成测试，输出测试报告 | FR-07 | ◐（34/34 通过；测试报告待落档）|
-| V0.1-07 | GitProvider 接口 + GitHub 实现（关联/创建仓库、推送）；本平台仓库关联 GitHub 远程 | FR-11 | ☐ |
+| V0.1-07 | GitProvider 接口 + GitHub 实现（关联/创建仓库、推送）；本平台仓库关联 GitHub 远程 | FR-11 | ☑ |
 
 ## 后续版本
 
