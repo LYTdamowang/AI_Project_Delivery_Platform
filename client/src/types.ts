@@ -108,6 +108,21 @@ export interface ArtifactContent {
   content: string | null;
 }
 
+export interface StageCheckItem {
+  condition: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface StageCheck {
+  status: string;
+  is_review_state: boolean;
+  next_states: string[];
+  target: string | null;
+  checks: StageCheckItem[];
+  can_advance: boolean;
+}
+
 export interface CodexSettings {
   auth_mode: string;
   cli_path: string;

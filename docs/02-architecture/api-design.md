@@ -113,6 +113,9 @@
 | 方法 | 路径 | 描述 |
 |------|------|------|
 | POST | `/projects/{id}/advance` | 推进阶段（触发门禁检查，`?target=` 可选）|
+| GET | `/projects/{id}/stage-check` | 阶段验收检查（逐项门禁清单 + can_advance + 默认 target）✅ V0.5 |
+| POST | `/projects/{id}/requirement` | 提交需求文本（写入 docs/requirements/raw/requirement.md 并登记产物）✅ V0.5 |
+| POST | `/projects/{id}/requirement/upload` | 上传需求文档（multipart，上限 20MB）✅ V0.5 |
 | POST | `/projects/{id}/cancel` | 取消项目 |
 | POST | `/projects/{id}/review` | 人工确认（`?approved=true/false`）|
 | POST | `/scheduler/{project_id}/tick` | 执行一轮任务调度（DAG 就绪 + 并发控制）|

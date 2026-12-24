@@ -64,6 +64,7 @@ class ProjectBase(BaseModel):
     technology_stack: Optional[Dict[str, Any]] = Field(None, description="技术栈详情")
     template_id: Optional[int] = Field(None, description="模板ID")
     template_name: Optional[str] = Field(None, description="模板名称")
+    requirement_text: Optional[str] = Field(None, description="客户需求文本（可选，创建项目时一并提交）")
 
 
 class ProjectCreate(ProjectBase):

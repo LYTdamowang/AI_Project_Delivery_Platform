@@ -1,14 +1,19 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
+  advanceProject,
   cancelTask,
   createArtifact,
   createTask,
   fetchEvents,
   fetchProjectStatus,
+  fetchStageCheck,
   pauseTask,
   resumeTask,
+  reviewProject,
+  submitRequirementText,
+  uploadRequirementFile,
 } from '../api';
-import type { ArtifactItem, EventItem, ProjectStatus, TaskItem } from '../types';
+import type { ArtifactItem, EventItem, ProjectStatus, StageCheck, TaskItem } from '../types';
 import ArtifactViewer from '../components/ArtifactViewer';
 import Drawer from '../components/Drawer';
 import EventTimeline from '../components/EventTimeline';
@@ -37,10 +42,23 @@ function stageClass(stageKey: string, current: string): string {
 
 const RECENT_EVENTS_SHOWN = 8;
 
+function checkConditionLabel(condition: string): string {
+  const prefix = '已登记产物: ';
+  if (condition.startsWith(prefix)) {
+    return prefix + documentTypeLabel(condition.slice(prefix.length));
+  }
+  return condition;
+}
+
 export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const [status, setStatus] = useState<ProjectStatus | null>(null);
   const [error, setError] = useState('');
   const [liveEvents, setLiveEvents] = useState<EventItem[]>([]);
+  const [stageCheck, setStageCheck] = useState<StageCheck | null>(null);
+
+  // 需求输入
+  const [reqText, setReqText] = useState('');
+  const [reqMsg, setReqMsg] = useState('');
 
   // 悬浮抽屉状态
   const [selectedArtifact, setSelectedArtifact] = useState<ArtifactItem | null>(null);
@@ -63,6 +81,9 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     fetchProjectStatus(projectId)
       .then(setStatus)
       .catch((e) => setError(String(e)));
+    fetchStageCheck(projectId)
+      .then(setStageCheck)
+      .catch(() => setStageCheck(null));
   };
 
   useEffect(() => {
@@ -71,8 +92,55 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     setLiveEvents([]);
     setSelectedArtifact(null);
     setSelectedTask(null);
+    setStageCheck(null);
+    setReqMsg('');
     load();
   }, [projectId]);
+
+  const onAdvance = async (target?: string) => {
+    try {
+      await advanceProject(projectId, target);
+      load();
+    } catch (e) {
+      setError(String(e));
+      load();
+    }
+  };
+
+  const onReview = async (approved: boolean) => {
+    try {
+      await reviewProject(projectId, approved);
+      load();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const onSubmitReq = async () => {
+    if (!reqText.trim()) return;
+    try {
+      await submitRequirementText(projectId, reqText.trim());
+      setReqText('');
+      setReqMsg('需求文本已保存并登记为产物');
+      load();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const onReqFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      await uploadRequirementFile(projectId, file);
+      setReqMsg(`需求文档已上传：${file.name}`);
+      load();
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      e.target.value = '';
+    }
+  };
 
   // 实时事件（SSE）：连接后只接收比当前最新事件更新的增量
   useEffect(() => {
@@ -172,7 +240,48 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
       {error && <div className="error">{error}</div>}
 
       <section className="panel">
-        <h3>阶段进度</h3>
+        <div className="panel-header">
+          <h3>阶段进度</h3>
+          {stageCheck && (
+            <div className="stage-actions">
+              {stageCheck.is_review_state ? (
+                <>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onReview(true)}
+                  >
+                    通过并进入下一阶段
+                  </button>
+                  <button
+                    className="btn btn-danger btn-sm"
+                    onClick={() => onReview(false)}
+                  >
+                    打回重做
+                  </button>
+                </>
+              ) : stageCheck.next_states.length > 1 ? (
+                stageCheck.next_states.map((s) => (
+                  <button
+                    key={s}
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onAdvance(s)}
+                  >
+                    进入{stageLabel(s)}
+                  </button>
+                ))
+              ) : (
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={!stageCheck.can_advance}
+                  onClick={() => onAdvance(stageCheck.target ?? undefined)}
+                >
+                  推进到下一阶段
+                  {stageCheck.target ? `：${stageLabel(stageCheck.target)}` : ''}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <ol className="stepper">
           {STAGES.map((s) => (
             <li key={s.key} className={stageClass(s.key, project.status)}>
@@ -180,6 +289,22 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             </li>
           ))}
         </ol>
+        {stageCheck && stageCheck.checks.length > 0 && (
+          <div className="gate-checks">
+            <div className="gate-title">
+              下一阶段验收条件
+              {stageCheck.target ? `（${stageLabel(stageCheck.target)}）` : ''}
+            </div>
+            <ul>
+              {stageCheck.checks.map((c, i) => (
+                <li key={i} className={c.passed ? 'gate-ok' : 'gate-bad'}>
+                  <span className="gate-icon">{c.passed ? '✓' : '✗'}</span>
+                  {checkConditionLabel(c.condition)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section className="kpi-grid">
@@ -203,6 +328,38 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
 
       <div className="dashboard-grid">
         <div className="dashboard-main">
+          {/* 需求输入：文本 + 文档 */}
+          <section className="panel">
+            <div className="panel-header">
+              <h3>需求输入</h3>
+              <label className="btn btn-secondary btn-sm file-btn">
+                上传需求文档
+                <input
+                  type="file"
+                  style={{ display: 'none' }}
+                  onChange={onReqFileChange}
+                />
+              </label>
+            </div>
+            <textarea
+              className="req-textarea"
+              rows={4}
+              value={reqText}
+              onChange={(e) => setReqText(e.target.value)}
+              placeholder="粘贴客户需求描述，或点击右上角上传需求文档（md / txt / docx / pdf）"
+            />
+            <div className="req-actions">
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={onSubmitReq}
+                disabled={!reqText.trim()}
+              >
+                保存需求文本
+              </button>
+              {reqMsg && <span className="muted">{reqMsg}</span>}
+            </div>
+          </section>
+
           {/* 任务：主操作区（限高滚动，点击看详情抽屉） */}
           <section className="panel">
             <div className="panel-header">

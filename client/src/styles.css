@@ -1186,6 +1186,89 @@ button:disabled {
   color: var(--ink-2);
 }
 
+/* 阶段验收清单与推进按钮 */
+.stage-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.gate-checks {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+
+.gate-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+
+.gate-checks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gate-checks li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.gate-icon {
+  display: inline-flex;
+  width: 16px;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.gate-ok {
+  color: var(--good-text);
+}
+
+.gate-bad {
+  color: var(--critical-text);
+}
+
+/* 需求输入 */
+.req-textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  resize: vertical;
+  outline: none;
+}
+
+.req-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft-2);
+}
+
+.req-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.file-btn {
+  cursor: pointer;
+}
+
 /* ============================================================
    悬浮抽屉 + 面板限高滚动
    ============================================================ */

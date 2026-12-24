@@ -79,6 +79,7 @@
 | GAP-02 | `ProjectStatus` 枚举缺少 `requirement_review`、`design_review`、`fixing` 三个状态 | FR-02 阶段状态机不完整 | ✅ 已修复 | `0dfc9b2` |
 | GAP-03 | `Task.depends_on` 无 DAG 环检测 | 创建循环依赖时不报错 | ✅ 已修复 | `0dfc9b2` |
 | GAP-04 | 测试共享 `data/app.db`，无隔离 | 测试间存在状态污染 | ✅ 已修复 | `0dfc9b2` |
+| GAP-05 | 主链路未打通：无需求输入、任务靠手工建、阶段停在初始化（前端无推进/验收入口）、无 Skills、未接 Codex | 与设计对话的核心交互模型不一致 | ◐ 修正中 | 见 `docs/02-architecture/closed-loop-correction.md`；第一批已完成需求输入 + 阶段验收/推进 |
 
 ---
 

@@ -160,6 +160,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'stage.report_updated': '阶段报告更新',
   'human_review.required': '待人工确认',
   'human_review.done': '人工确认完成',
+  'requirement.submitted': '需求提交',
 };
 
 export function eventTypeLabel(type: string): string {

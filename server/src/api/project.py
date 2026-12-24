@@ -21,6 +21,7 @@ from services.workflow_engine import (
 from services.workspace_init import WorkspaceInitService
 from services.workspace_sync import sync_workspaces
 from services.worktree import WorktreeError, WorktreeManager
+from workflow.state_machine import REVIEW_STATES, forward_states
 
 router = APIRouter()
 
@@ -80,6 +81,12 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db)):
         },
         context={},
     ))
+
+    # 需求文本（可选）：创建项目时一并提交客户需求
+    if payload.requirement_text and payload.requirement_text.strip():
+        from services.requirement_input import save_requirement_text
+
+        save_requirement_text(db, project, payload.requirement_text)
 
     db.commit()
     db.refresh(project)
@@ -193,6 +200,35 @@ def delete_project(project_id: int, db: Session = Depends(get_db)):
 
 
 # ─── 阶段状态机操作（V0.2，FR-02）───────────────────────────────────────────
+
+@router.get("/{project_id}/stage-check")
+def stage_check(project_id: int, target: str | None = None, db: Session = Depends(get_db)):
+    """阶段验收检查：当前状态、可进入的下一状态、逐项门禁清单（前端验收面板用）"""
+    project = db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="项目不存在")
+
+    engine = WorkflowEngine(db)
+    src = project.status
+    candidates = sorted(forward_states(src))
+    if target is None:
+        if src == "requirement_review":
+            target = "design"
+        elif src == "design_review":
+            target = "prototyping"
+        elif len(candidates) == 1:
+            target = candidates[0]
+
+    checks = engine.gate_checklist(project, src, target) if target and target in candidates else []
+    return {
+        "status": src,
+        "is_review_state": src in REVIEW_STATES,
+        "next_states": candidates,
+        "target": target,
+        "checks": checks,
+        "can_advance": bool(target) and all(c["passed"] for c in checks),
+    }
+
 
 @router.post("/{project_id}/advance", response_model=ProjectResponse)
 def advance_project(project_id: int, target: str | None = None, db: Session = Depends(get_db)):

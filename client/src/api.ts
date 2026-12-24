@@ -1,4 +1,4 @@
-import type { ArtifactContent, CodexSettings, OverviewPage, Project, ProjectStatus } from './types';
+import type { ArtifactContent, CodexSettings, OverviewPage, Project, ProjectStatus, StageCheck } from './types';
 
 const BASE = '/api/v1';
 
@@ -87,6 +87,38 @@ export function createArtifact(
 
 export function fetchCodexSettings(): Promise<CodexSettings> {
   return request<CodexSettings>(`${BASE}/settings/codex`);
+}
+
+// ─── 阶段验收与推进（V0.5 修正设计）──────────────────────────────────────────
+
+export function fetchStageCheck(projectId: number): Promise<StageCheck> {
+  return request<StageCheck>(`${BASE}/projects/${projectId}/stage-check`);
+}
+
+export function advanceProject(projectId: number, target?: string): Promise<unknown> {
+  const query = target ? `?target=${encodeURIComponent(target)}` : '';
+  return request(`${BASE}/projects/${projectId}/advance${query}`, { method: 'POST' });
+}
+
+export function reviewProject(projectId: number, approved: boolean): Promise<unknown> {
+  return request(`${BASE}/projects/${projectId}/review?approved=${approved}`, { method: 'POST' });
+}
+
+export function submitRequirementText(projectId: number, text: string): Promise<unknown> {
+  return request(`${BASE}/projects/${projectId}/requirement`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  });
+}
+
+export function uploadRequirementFile(projectId: number, file: File): Promise<unknown> {
+  const form = new FormData();
+  form.append('file', file);
+  return request(`${BASE}/projects/${projectId}/requirement/upload`, {
+    method: 'POST',
+    body: form,
+  });
 }
 
 export function updateCodexSettings(

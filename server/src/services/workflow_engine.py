@@ -101,6 +101,39 @@ class WorkflowEngine:
 
         return missing
 
+    def gate_checklist(self, project: Project, src: str, dst: str) -> list[dict]:
+        """逐项门禁检查清单（给前端验收面板用）：[{condition, passed, detail}]"""
+        spec = GATES.get((src, dst), {})
+        items: list[dict] = []
+
+        if spec.get("workspace"):
+            path = project.project_path
+            ok = bool(path) and Path(path).exists()
+            items.append({"condition": "工作区已初始化", "passed": ok, "detail": path or ""})
+
+        for doc_type in spec.get("artifacts", []):
+            exists = (
+                self.db.query(DocumentArtifact)
+                .filter(DocumentArtifact.project_id == project.id)
+                .filter(DocumentArtifact.document_type == doc_type)
+                .first()
+                is not None
+            )
+            items.append({
+                "condition": f"已登记产物: {doc_type}",
+                "passed": exists,
+                "detail": doc_type,
+            })
+
+        if spec.get("human_review"):
+            items.append({
+                "condition": "已人工确认",
+                "passed": bool(project.human_reviewed),
+                "detail": "",
+            })
+
+        return items
+
     def _apply_transition(self, project: Project, dst: str) -> None:
         """执行迁移并维护人工确认标记"""
         old = project.status
