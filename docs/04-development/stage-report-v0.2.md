@@ -53,3 +53,28 @@
 
 V0.2-01 / V0.2-02 / V0.2-03 ✅ 完成。
 V0.2-04（Git Worktree 隔离）、V0.2-05（GitHub 分支 + PR 任务交付流程）待下一批。
+
+---
+
+## 追加：V0.2-04 Git Worktree 隔离（2026-12-24）
+
+### 执行内容
+
+- `services/worktree.py`：`WorktreeManager`（真实 git 子进程）
+  - `create(task_id)`：在 `<workspaces_root>/.worktrees/<repo>_task_<id>` 创建独立 Worktree + 分支 `task-<id>`（幂等）
+  - `list()`：解析 `git worktree list --porcelain`
+  - `merge(task_id)`：`--no-ff` 合并回主工作区当前分支
+  - `remove(task_id, delete_branch)`：移除 Worktree，可选删除分支
+  - 失败统一抛 `WorktreeError`
+- 测试：`tests/test_v02_worktree.py`（7 个用例，使用真实 git + 临时目录）：隔离创建、幂等、列表、Worktree 内提交与合并、移除、删分支、非 git 目录报错
+
+### 测试结果
+
+```
+73 passed, 2 warnings in 13.77s
+```
+
+### 验收状态
+
+V0.2-04 ✅ 完成。V0.2-05（GitHub 分支 + PR 任务交付流程）待下一批。
+

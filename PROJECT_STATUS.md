@@ -13,8 +13,8 @@
 | 01 需求分析 | ✅ | ✅ | FR-01~FR-11 含 AC 编号；OPEN-01~03 预留接口；OPEN-04 已确认 | [requirements-spec](docs/01-requirements/requirements-spec.md) · [open-questions](docs/01-requirements/open-questions.md) · [stage-report](docs/01-requirements/stage-report.md) |
 | 02 技术方案 | ✅ | ✅ | 7 份设计文档 + 5 份 ADR 产出；接口层含 TBD-04 未核实项标注；GAP-01 补偿完成 | [architecture](docs/02-architecture/architecture-overview.md) · [interfaces](docs/02-architecture/module-interfaces.md) · [data-model](docs/02-architecture/data-model.md) · [workflow](docs/02-architecture/workflow-design.md) · [events](docs/02-architecture/event-model.md) · [api](docs/02-architecture/api-design.md) · [ADR×5](docs/02-architecture/adr/ADR-001-sqlite-storage.md) · [stage-report](docs/02-architecture/stage-report.md) |
 | 03 UI 原型 | ⬜ | — | — | — |
-| 04 开发 | ◐ | — | V0.1 完成；V0.2 状态机/门禁 + DAG 调度 + 模板匹配完成：66/66 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) |
-| 05 测试 | ◐ | — | 测试 66/66 通过；测试报告待落档 | [test_v01_api.py](server/tests/test_v01_api.py) · [test_v01_workspace.py](server/tests/test_v01_workspace.py) · [test_v01_git_provider.py](server/tests/test_v01_git_provider.py) · [test_v02_workflow.py](server/tests/test_v02_workflow.py) · [test_v02_scheduler.py](server/tests/test_v02_scheduler.py) · [test_v02_templates.py](server/tests/test_v02_templates.py) |
+| 04 开发 | ◐ | — | V0.1 完成；V0.2 状态机/门禁 + DAG 调度 + 模板匹配 + Git Worktree 隔离完成：73/73 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) |
+| 05 测试 | ◐ | — | 测试 73/73 通过；测试报告待落档 | [test_v01_api.py](server/tests/test_v01_api.py) · [test_v01_workspace.py](server/tests/test_v01_workspace.py) · [test_v01_git_provider.py](server/tests/test_v01_git_provider.py) · [test_v02_workflow.py](server/tests/test_v02_workflow.py) · [test_v02_scheduler.py](server/tests/test_v02_scheduler.py) · [test_v02_templates.py](server/tests/test_v02_templates.py) · [test_v02_worktree.py](server/tests/test_v02_worktree.py) |
 | 06 交付 | ⬜ | — | — | — |
 
 ---
@@ -40,7 +40,7 @@
 | V0.2-01 | 阶段状态机 + 门禁检查 + advance/review/cancel API | ✅ | [state_machine.py](server/src/workflow/state_machine.py) · [workflow_engine.py](server/src/services/workflow_engine.py) · [project.py](server/src/api/project.py) |
 | V0.2-02 | 任务 DAG 调度 + 并发控制 + 重试熔断 + QUOTA_HIT 等待 | ✅ | [scheduler.py](server/src/services/scheduler.py) · [api/scheduler.py](server/src/api/scheduler.py) |
 | V0.2-03 | 模板匹配（demo 模板库，OPEN-01 占位） | ✅ | [template_source.py](server/src/services/template_source.py) · `assets/templates/projects/` |
-| V0.2-04 | Git Worktree 隔离 | ⬜ | — |
+| V0.2-04 | Git Worktree 隔离 | ✅ | [worktree.py](server/src/services/worktree.py) |
 | V0.2-05 | GitHub 分支 + PR 任务交付流程 | ⬜ | — |
 
 ---

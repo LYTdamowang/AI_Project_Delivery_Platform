@@ -28,7 +28,7 @@
 | V0.2-01 | 阶段状态机 + 门禁检查 + advance/review/cancel API | FR-02 | ☑ |
 | V0.2-02 | 任务 DAG 调度 + 并发控制 + 重试熔断 + QUOTA_HIT 等待 | FR-02、FR-03 | ☑ |
 | V0.2-03 | 模板匹配（demo 模板库 + DbTemplateSource + /templates/match） | FR-04（OPEN-01 占位） | ☑ |
-| V0.2-04 | Git Worktree 隔离 | FR-03 | ☐ |
+| V0.2-04 | Git Worktree 隔离 | FR-03 | ☑ |
 | V0.2-05 | GitHub 分支 + PR 任务交付流程 | FR-11 | ☐ |
 
 ## 后续版本
