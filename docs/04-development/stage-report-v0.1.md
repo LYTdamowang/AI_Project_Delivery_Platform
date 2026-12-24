@@ -46,3 +46,38 @@
 ## 验收状态
 
 V0.1-01、V0.1-05、V0.1-06（部分）通过。V0.1-02（事件 API 记录完成，EventBus 和实时推送在 V0.4 实现）、V0.1-03（工作区初始化 Git 在 V0.1 下一轮实现）、V0.1-04（AgentExecutor 抽象在下一轮实现）待继续。
+
+---
+
+# 阶段报告 — V0.1-03 工作区初始化 & V0.1-04 AgentExecutor 抽象（2026-12-24 续）
+
+## 执行内容
+
+1. `core/interfaces.py`：按 docs/02-architecture/module-interfaces.md 落地 `AgentExecutor` Protocol、`ExecutionContext`、`ExecutionResult`、`ExecutionStatus`（含 QUOTA_HIT）。
+2. `executors/mock.py`：`MockExecutor`（不访问网络，支持预设结果工厂与取消）。
+3. `executors/__init__.py`：`get_executor()` 工厂；`cli` / `sdk` 明确抛 `NotImplementedError` 并指向 TBD-04（不静默返回假实现）。
+4. `services/workspace_init.py`：`WorkspaceInitService`（最小固定骨架：AGENTS.md、PROJECT_STATUS.md、src/、tests/、git init；幂等；slug 生成）。
+5. `api/project.py`：创建项目后调用工作区初始化，回写 `project_path`，写入 `project.created`、`workspace.initialized` 事件。
+6. `core/config.py`：新增 `workspaces_root`、`templates_dir` 配置（留空走仓库根目录默认位置）。
+7. 测试：fixture 抽到 `tests/conftest.py`（含工作区临时目录隔离），新增 `tests/test_v01_workspace.py`（12 个用例）。
+
+## 产生的文件
+
+- `server/src/core/interfaces.py`
+- `server/src/executors/__init__.py`、`server/src/executors/mock.py`
+- `server/src/services/workspace_init.py`
+- `server/tests/conftest.py`、`server/tests/test_v01_workspace.py`
+- 修改：`server/src/api/project.py`、`server/src/core/config.py`、`server/tests/test_v01_api.py`
+
+## 测试结果
+
+```
+34 passed, 2 warnings in 5.71s
+```
+
+新增覆盖：AC-01-2（工作区骨架 + git init）、AGENTS.md 三节结构、PROJECT_STATUS 占位符渲染、事件留痕、幂等初始化、MockExecutor 执行/取消/认证、get_executor 对未实现执行器的显式拒绝。
+
+## 验收状态
+
+V0.1-03 ✅ 完成（OPEN-01/02 注入点已预留）。V0.1-04 ◐ 抽象 + Mock 完成，CodexCLI 执行器待 TBD-04 核实。
+

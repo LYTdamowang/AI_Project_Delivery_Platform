@@ -4,63 +4,7 @@ V0.1 集成测试 — 覆盖 FR-01、FR-03（部分）、FR-09 验收标准
   PYTHONPATH=src .venv/Scripts/pytest tests/ -v --tb=short
 """
 
-import sys
-import os
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
-
-# GAP-04：在导入 main 之前切换数据库到测试临时文件，
-# 使 lifespan 里的 init_db() 也不会触碰真实 data/app.db。
-# 环境变量优先级高于 .env，因此能稳定生效。
-_TEST_DB = os.path.join(os.path.dirname(__file__), f".tmp_test_{os.getpid()}.db")
-os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB.replace(os.sep, '/')}"
-
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.pool import StaticPool
-from sqlalchemy.orm import sessionmaker
-
-from main import app
-from core.database import get_db
-from models.database import Base
-
-
-# ─── GAP-04：测试数据库隔离 ───────────────────────────────────────────────────
-# 每个测试用例使用独立的内存 SQLite（StaticPool 使主线程与 TestClient
-# 工作线程共享同一连接），测试间零状态共享。
-
-@pytest.fixture()
-def engine():
-    """每个测试一个全新内存数据库"""
-    eng = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(bind=eng)
-    yield eng
-    eng.dispose()
-
-
-@pytest.fixture(autouse=True)
-def client(engine):
-    """每个测试用例得到一个独立 TestClient；通过依赖覆盖注入测试 DB。
-    autouse=True 使所有测试自动获得隔离环境。
-    """
-    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-
-    def override_get_db():
-        db = TestingSession()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as c:
-        yield c
-    app.dependency_overrides.clear()
 
 
 # ─── 辅助 ───────────────────────────────────────────────────────────────────

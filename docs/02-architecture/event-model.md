@@ -11,6 +11,7 @@
 | 事件类型 | 触发时机 | severity | 关联实体 |
 |----------|----------|----------|----------|
 | `project.created` | 项目创建 | info | project |
+| `workspace.initialized` | 受管项目工作区初始化完成（目录、AGENTS.md、git init） | info | project |
 | `project.stage_advanced` | 阶段推进成功 | info | project |
 | `project.stage_blocked` | 门禁检查失败，阶段阻塞 | warning | project |
 | `project.cancelled` | 项目取消 | info | project |

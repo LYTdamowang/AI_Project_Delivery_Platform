@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     # 项目根目录
     project_root: str = Field(default="")
 
+    # 受管项目工作区根目录与交付流程模板目录（留空则使用仓库根目录下的默认位置）
+    workspaces_root: str = Field(default="")
+    templates_dir: str = Field(default="")
+
     # 临时文件目录
     temp_dir: str = Field(default="./data/temp")
 

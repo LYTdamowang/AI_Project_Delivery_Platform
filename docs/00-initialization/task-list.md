@@ -4,22 +4,22 @@
 
 ## 阶段文档
 
-- ◐ 00 项目初始化（Git、AGENTS.md、目录规范、任务清单）
-- ◐ 01 需求分析（requirements-spec.md、open-questions.md）
-- ☐ 02 技术方案（架构、模块接口、数据模型与 ER 图、状态机、事件模型、API、ADR）
+- ☑ 00 项目初始化（Git、AGENTS.md、目录规范、任务清单）
+- ☑ 01 需求分析（requirements-spec.md、open-questions.md）
+- ☑ 02 技术方案（架构、模块接口、数据模型与 ER 图、状态机、事件模型、API、ADR）
 - ☐ 03 UI 原型（V0.4 前完成）
 
 ## V0.1 Codex 调度、项目初始化、基础日志
 
-| 编号 | 任务 | 关联需求 |
-|------|------|----------|
-| V0.1-01 | 数据模型与数据库初始化（Project / TechnologyComponent / Stage / Task / AgentRun / Event / Artifact） | FR-01、FR-02、FR-03 |
-| V0.1-02 | 事件系统：EventBus + 持久化 + 日志脱敏 | FR-09 |
-| V0.1-03 | 项目初始化服务：工作区目录、git init、AGENTS.md、阶段文档骨架、规则与模板加载占位 | FR-01、FR-04 |
-| V0.1-04 | AgentExecutor 抽象 + Codex CLI 执行器 + Mock 执行器（用于测试） | FR-03 |
-| V0.1-05 | 项目 / 任务 / Agent Run / 事件 API | FR-01、FR-03、FR-09 |
-| V0.1-06 | 单元测试与集成测试，输出测试报告 | FR-07 |
-| V0.1-07 | GitProvider 接口 + GitHub 实现（关联/创建仓库、推送）；本平台仓库关联 GitHub 远程 | FR-11 |
+| 编号 | 任务 | 关联需求 | 状态 |
+|------|------|----------|------|
+| V0.1-01 | 数据模型与数据库初始化（Project / TechnologyComponent / Stage / Task / AgentRun / Event / Artifact） | FR-01、FR-02、FR-03 | ☑ |
+| V0.1-02 | 事件系统：EventBus + 持久化 + 日志脱敏 | FR-09 | ◐（事件 API 已完成；EventBus/SSE 在 V0.4）|
+| V0.1-03 | 项目初始化服务：工作区目录、git init、AGENTS.md、阶段文档骨架、规则与模板加载占位 | FR-01、FR-04 | ☑（OPEN-01/02 注入点已预留）|
+| V0.1-04 | AgentExecutor 抽象 + Codex CLI 执行器 + Mock 执行器（用于测试） | FR-03 | ◐（抽象 + Mock 已完成；CodexCLI 待 TBD-04 核实）|
+| V0.1-05 | 项目 / 任务 / Agent Run / 事件 API | FR-01、FR-03、FR-09 | ☑ |
+| V0.1-06 | 单元测试与集成测试，输出测试报告 | FR-07 | ◐（34/34 通过；测试报告待落档）|
+| V0.1-07 | GitProvider 接口 + GitHub 实现（关联/创建仓库、推送）；本平台仓库关联 GitHub 远程 | FR-11 | ☐ |
 
 ## 后续版本
 

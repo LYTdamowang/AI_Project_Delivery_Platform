@@ -6,10 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from models.database import Project
+from models.database import Event, Project
 from schemas import (
     ProjectCreate, ProjectResponse, ProjectUpdate, ResponseModel,
 )
+from services.workspace_init import WorkspaceInitService
 
 router = APIRouter()
 
@@ -22,7 +23,7 @@ def list_projects(db: Session = Depends(get_db)):
 
 @router.post("", response_model=ProjectResponse, status_code=201)
 def create_project(payload: ProjectCreate, db: Session = Depends(get_db)):
-    """创建项目（V0.1 仅落库；工作区初始化在 V0.1-03 实现）"""
+    """创建项目并初始化工作区（AC-01-2：目录、git 仓库、AGENTS.md、阶段文档骨架）"""
     project = Project(
         name=payload.name,
         description=payload.description,
@@ -35,6 +36,36 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db)):
         template_name=payload.template_name,
     )
     db.add(project)
+    db.flush()  # 拿到 project.id 和 created_at
+
+    # 初始化最小固定骨架工作区
+    service = WorkspaceInitService()
+    created_at = project.created_at.isoformat() if project.created_at else ""
+    result = service.init_workspace(project.id, project.name, created_at)
+    project.project_path = str(result.workspace_path)
+
+    # 事件留痕（FR-09）
+    db.add(Event(
+        project_id=project.id,
+        event_type="project.created",
+        severity="info",
+        message="项目创建",
+        details={"name": project.name},
+        context={},
+    ))
+    db.add(Event(
+        project_id=project.id,
+        event_type="workspace.initialized",
+        severity="info",
+        message=f"工作区初始化完成：{result.workspace_path}",
+        details={
+            "workspace_path": str(result.workspace_path),
+            "created": result.created,
+            "git_initialized": result.git_initialized,
+        },
+        context={},
+    ))
+
     db.commit()
     db.refresh(project)
     return project
