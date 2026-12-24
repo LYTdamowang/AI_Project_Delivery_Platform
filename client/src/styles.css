@@ -1025,11 +1025,7 @@ button:disabled {
 }
 
 .timeline .time {
-  color: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 600;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
 .timeline .event-type {
@@ -1134,11 +1130,20 @@ button:disabled {
   gap: 10px;
 }
 
-/* 时间等关键信息加强 */
-.time-strong {
+/* 时间等关键信息加强：时间值用带背景的 chip 突出（中性暖灰，避免页面蓝色过多） */
+.time-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--neutral-soft);
+  border: 1px solid var(--gridline);
   color: var(--ink);
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.5;
 }
 
 .back-btn {
@@ -1146,27 +1151,35 @@ button:disabled {
 }
 
 .card-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .card-event .event-time {
   margin-left: auto;
-  color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
 .artifact-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   color: var(--ink-2);
   font-weight: 600;
   margin-top: 4px;
-  font-variant-numeric: tabular-nums;
+}
+
+.viewer-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-weight: 600;
 }
 
 .dashboard-sub .mono {

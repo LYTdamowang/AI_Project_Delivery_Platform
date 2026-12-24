@@ -9,7 +9,7 @@ export default function EventTimeline({ events }: { events: EventItem[] }) {
         <li key={e.id} className={`severity-${e.severity}`}>
           <span className="timeline-head">
             <span className={`severity-dot severity-${e.severity}`} />
-            <span className="time">{formatTime(e.created_at)}</span>
+            <span className="time time-chip">{formatTime(e.created_at)}</span>
             <span className="event-type">{e.event_type}</span>
           </span>
           <span className="timeline-msg">{e.message}</span>

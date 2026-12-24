@@ -154,7 +154,7 @@ export default function ProjectList() {
                       <span className={`severity-dot severity-${p.latest_event.severity}`} />
                       <span className="event-type">{p.latest_event.event_type}</span>
                       <span className="event-message">{p.latest_event.message}</span>
-                      <span className="event-time">{formatTime(p.latest_event.created_at)}</span>
+                      <span className="event-time time-chip">{formatTime(p.latest_event.created_at)}</span>
                     </>
                   ) : (
                     <span className="muted">暂无事件</span>
@@ -162,7 +162,9 @@ export default function ProjectList() {
                 </div>
 
                 <div className="card-footer">
-                  <span className="card-time">更新于 {formatTime(p.updated_at ?? p.created_at)}</span>
+                  <span className="card-time">
+                    更新于 <span className="time-chip">{formatTime(p.updated_at ?? p.created_at)}</span>
+                  </span>
                   <span className="enter-link">查看仪表盘 →</span>
                 </div>
               </a>

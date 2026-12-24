@@ -23,7 +23,9 @@ export default function ArtifactViewer({ artifact }: { artifact: ArtifactItem })
     <div className="artifact-viewer">
       <div className="viewer-actions">
         <span className="muted">{artifact.file_path}</span>
-        <span className="time-strong">登记于 {formatTime(artifact.created_at)}</span>
+        <span className="viewer-time">
+          登记于 <span className="time-chip">{formatTime(artifact.created_at)}</span>
+        </span>
         <a
           className="btn btn-secondary btn-sm"
           href={`/api/v1/artifacts/${artifact.id}/download`}

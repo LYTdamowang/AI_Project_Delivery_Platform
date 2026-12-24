@@ -161,8 +161,8 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
       <div className="dashboard-sub">
         <span>项目 ID {project.id}</span>
         <span>技术类型 {project.technology_type ?? '未设置'}</span>
-        <span>创建于 <span className="time-strong">{formatTime(project.created_at)}</span></span>
-        <span>更新于 <span className="time-strong">{formatTime(project.updated_at)}</span></span>
+        <span>创建于 <span className="time-chip">{formatTime(project.created_at)}</span></span>
+        <span>更新于 <span className="time-chip">{formatTime(project.updated_at)}</span></span>
         <span>工作区 <span className="mono">{project.project_path ?? '—'}</span></span>
       </div>
       {error && <div className="error">{error}</div>}
@@ -230,7 +230,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                       <div className="task-meta">
                         <span>#{t.id}</span>
                         <span>{t.task_type}</span>
-                        <span>创建于 {formatTime(t.created_at)}</span>
+                        <span>创建于 <span className="time-chip">{formatTime(t.created_at)}</span></span>
                       </div>
                     </div>
                     <span className={`task-status task-status-${t.status}`}>
@@ -322,7 +322,9 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                     <div className="artifact-name">{a.document_name}</div>
                     <div className="artifact-path">{a.file_path}</div>
                     {a.stage && <div className="artifact-stage">阶段: {a.stage}</div>}
-                    <div className="artifact-time">登记于 {formatTime(a.created_at)}</div>
+                    <div className="artifact-time">
+                      登记于 <span className="time-chip">{formatTime(a.created_at)}</span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -369,11 +371,11 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             <div className="detail-label">优先级</div>
             <div>{selectedTask.priority}</div>
             <div className="detail-label">创建时间</div>
-            <div className="time-strong">{formatTime(selectedTask.created_at)}</div>
+            <div><span className="time-chip">{formatTime(selectedTask.created_at)}</span></div>
             <div className="detail-label">开始时间</div>
-            <div className="time-strong">{formatTime(selectedTask.started_at)}</div>
+            <div><span className="time-chip">{formatTime(selectedTask.started_at)}</span></div>
             <div className="detail-label">完成时间</div>
-            <div className="time-strong">{formatTime(selectedTask.completed_at)}</div>
+            <div><span className="time-chip">{formatTime(selectedTask.completed_at)}</span></div>
           </div>
           <div className="drawer-actions">
             {(selectedTask.status === 'pending' || selectedTask.status === 'running') && (
