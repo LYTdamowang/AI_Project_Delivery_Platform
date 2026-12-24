@@ -63,11 +63,18 @@ class Task(Base):
     description = Column(Text, nullable=True)
     task_type = Column(String(50))  # requirement_analysis, design, development, testing, documentation
 
-    status = Column(String(50), default="pending")  # pending, running, completed, failed, paused
+    status = Column(String(50), default="pending")  # pending, running, completed, failed, paused, review, cancelled
     priority = Column(Integer, default=0)
 
     depends_on = Column(JSON, nullable=True)   # 依赖的任务 ID 列表
     config = Column(JSON, nullable=True)
+
+    # 任务级模型（V0.5 修正设计）
+    stage = Column(String(50), nullable=True)          # 任务所属阶段（如 requirement_analysis / design / developing / testing）
+    requires_review = Column(Boolean, default=False)   # 完成后是否需要人工验收（评审任务）
+    files_scope = Column(JSON, nullable=True)          # 预计修改的文件/目录范围（并行冲突判定用；未声明视为可能冲突，串行）
+    acceptance = Column(JSON, nullable=True)           # 验收标准（字符串列表）
+    reject_reason = Column(Text, nullable=True)        # 最近一次打回原因
 
     created_at = Column(DateTime, default=_now)
     started_at = Column(DateTime, nullable=True)

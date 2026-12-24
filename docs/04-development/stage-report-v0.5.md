@@ -41,3 +41,17 @@
 - Skills 体系 + 工作流自动驱动（Mock 可跑通闭环）
 - Agent 日志双层通道
 - CodexCLIExecutor
+
+---
+
+## 追加：任务级模型 + 并行策略（2026-12-24）
+
+- `Task` 新字段：`stage` / `requires_review` / `files_scope` / `acceptance` / `reject_reason`
+  （SQLite 轻量迁移 `core/database.py:_ensure_columns` 自动补列）
+- 调度器：`requires_review` 任务完成后进入 `review`（待验收）；`_select_parallel_batch`
+  按 files_scope 判定并行（默认串行，未声明范围单独执行）
+- API：`POST /tasks/{id}/accept`、`POST /tasks/{id}/reject`（带 reason）
+- 前端：任务状态「待验收」；任务抽屉显示阶段/文件范围/验收标准/打回原因 + 通过/打回重做按钮
+- 事件：`task.review_required` / `task.accepted` / `task.rejected`
+- 测试：`tests/test_v05_task_model.py` 8 用例；全量 167/167 通过
+- 截图更新（任务抽屉）

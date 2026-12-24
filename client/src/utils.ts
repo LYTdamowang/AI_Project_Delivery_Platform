@@ -39,6 +39,7 @@ export const TASK_STATUS_LABELS: Record<string, string> = {
   completed: '已完成',
   failed: '失败',
   paused: '已暂停',
+  review: '待验收',
   cancelled: '已取消',
 };
 
@@ -133,6 +134,9 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'task.paused': '任务暂停',
   'task.resumed': '任务恢复',
   'task.cancelled': '任务取消',
+  'task.review_required': '待验收',
+  'task.accepted': '任务验收通过',
+  'task.rejected': '任务打回',
   'agent.started': 'Agent 启动',
   'agent.completed': 'Agent 完成',
   'agent.failed': 'Agent 失败',

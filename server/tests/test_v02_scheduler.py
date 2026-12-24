@@ -43,11 +43,11 @@ def mock_mode(monkeypatch):
 
 class TestDagScheduling:
     def test_dependencies_respected(self, client, mock_mode):
-        """AC-02-2：无依赖任务并行；有依赖任务在依赖完成前不启动"""
+        """AC-02-2：无依赖且文件范围不相交的任务并行；有依赖任务在依赖完成前不启动"""
         p = make_project(client)
         pid = p["id"]
-        a = make_task(client, pid, name="任务A")
-        b = make_task(client, pid, name="任务B")
+        a = make_task(client, pid, name="任务A", files_scope=["src/a/"])
+        b = make_task(client, pid, name="任务B", files_scope=["src/b/"])
         c = make_task(client, pid, name="任务C", depends_on=[a["id"], b["id"]])
 
         started = tick(client, pid)

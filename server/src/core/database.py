@@ -2,7 +2,7 @@
 数据库会话与表初始化
 """
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from core.config import settings
@@ -14,10 +14,33 @@ connect_args = {"check_same_thread": False} if settings.database_url.startswith(
 engine = create_engine(settings.database_url, connect_args=connect_args)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
+# 轻量迁移：已有 SQLite 表缺失的新增列（无 Alembic 时的兜底）
+_TASK_NEW_COLUMNS = {
+    "stage": "VARCHAR(50)",
+    "requires_review": "BOOLEAN DEFAULT 0",
+    "files_scope": "JSON",
+    "acceptance": "JSON",
+    "reject_reason": "TEXT",
+}
+
+
+def _ensure_columns() -> None:
+    inspector = inspect(engine)
+    if "tasks" not in inspector.get_table_names():
+        return
+    existing = {c["name"] for c in inspector.get_columns("tasks")}
+    missing = {k: v for k, v in _TASK_NEW_COLUMNS.items() if k not in existing}
+    if not missing:
+        return
+    with engine.begin() as conn:
+        for name, ddl in missing.items():
+            conn.execute(text(f"ALTER TABLE tasks ADD COLUMN {name} {ddl}"))
+
 
 def init_db() -> None:
-    """按模型建表（幂等）"""
+    """按模型建表（幂等）+ 轻量补列"""
     Base.metadata.create_all(bind=engine)
+    _ensure_columns()
 
 
 def get_db():

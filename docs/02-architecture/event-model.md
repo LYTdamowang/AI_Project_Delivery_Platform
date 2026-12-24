@@ -25,6 +25,9 @@
 | `task.paused` | 任务暂停 | info | task |
 | `task.resumed` | 任务恢复 | info | task |
 | `task.cancelled` | 任务取消 | info | task |
+| `task.review_required` | 任务执行完成，等待人工验收 | info | task |
+| `task.accepted` | 任务验收通过 | info | task |
+| `task.rejected` | 任务被打回重做（details.reason）| warning | task |
 
 ### 1.2 Agent 执行事件
 

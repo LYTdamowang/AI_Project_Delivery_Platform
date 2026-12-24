@@ -126,6 +126,8 @@
 | GET | `/templates/match` | 模板匹配（`?technology_type=&language=&framework=`）|
 | POST | `/tasks/{id}/cancel` | 取消任务（V0.4-04 已实现）|
 | POST | `/tasks/{id}/pause` | 暂停任务（V0.4-04 已实现）|
+| POST | `/tasks/{id}/accept` | 任务级验收通过（review → completed）✅ V0.5 |
+| POST | `/tasks/{id}/reject` | 任务级打回重做（body `{reason}`，→ pending）✅ V0.5 |
 | POST | `/tasks/{id}/resume` | 恢复暂停的任务（V0.4-04 已实现）|
 | POST | `/agents/{id}/cancel` | 取消 AgentRun（V0.4-04 已实现）|
 | POST | `/agents/{id}/resume` | 恢复暂停的 AgentRun（待实现）|

@@ -116,6 +116,7 @@ class TaskStatus(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
     PAUSED = "paused"
+    REVIEW = "review"        # 执行完成，等待人工验收
     CANCELLED = "cancelled"
 
 
@@ -137,6 +138,10 @@ class TaskBase(BaseModel):
     priority: int = Field(default=0, description="任务优先级")
     depends_on: Optional[List[int]] = Field(default=[], description="依赖的任务ID列表")
     config: Optional[Dict[str, Any]] = Field(default={}, description="任务配置")
+    stage: Optional[str] = Field(None, description="任务所属阶段")
+    requires_review: bool = Field(default=False, description="完成后是否需要人工验收")
+    files_scope: Optional[List[str]] = Field(None, description="预计修改的文件/目录范围（并行冲突判定用）")
+    acceptance: Optional[List[str]] = Field(None, description="验收标准")
 
 
 class TaskCreate(TaskBase):
@@ -155,6 +160,11 @@ class TaskResponse(BaseModel):
     priority: int
     depends_on: Optional[List[int]] = None
     config: Optional[Dict[str, Any]] = None
+    stage: Optional[str] = None
+    requires_review: bool = False
+    files_scope: Optional[List[str]] = None
+    acceptance: Optional[List[str]] = None
+    reject_reason: Optional[str] = None
     created_at: datetime
     started_at: Optional[datetime]
     completed_at: Optional[datetime]

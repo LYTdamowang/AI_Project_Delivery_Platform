@@ -2,7 +2,10 @@
 任务管理 API
 """
 
+from datetime import datetime, UTC
+
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from core.database import get_db
@@ -69,6 +72,10 @@ def create_task(payload: TaskCreate, db: Session = Depends(get_db)):
         priority=payload.priority,
         depends_on=deps,
         config=dict(payload.config or {}),
+        stage=payload.stage,
+        requires_review=payload.requires_review,
+        files_scope=list(payload.files_scope) if payload.files_scope else None,
+        acceptance=list(payload.acceptance) if payload.acceptance else None,
     )
     db.add(task)
     db.commit()
@@ -149,6 +156,54 @@ def cancel_task(task_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail=f"任务已处于终态 {task.status}，不能取消")
     task.status = "cancelled"
     _task_event(db, task, "task.cancelled", f"任务已取消: {task.name}")
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+# ─── 任务级验收：通过 / 打回（V0.5 修正设计）──────────────────────────────────
+
+class RejectPayload(BaseModel):
+    reason: str = ""
+
+
+@router.post("/{task_id}/accept", response_model=TaskResponse)
+def accept_task(task_id: int, db: Session = Depends(get_db)):
+    """任务级验收通过：review → completed"""
+    task = db.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    if task.status != "review":
+        raise HTTPException(status_code=409, detail=f"任务状态 {task.status} 不在待验收状态")
+    task.status = "completed"
+    task.completed_at = datetime.now(UTC)
+    _task_event(db, task, "task.accepted", f"任务验收通过: {task.name}")
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+@router.post("/{task_id}/reject", response_model=TaskResponse)
+def reject_task(task_id: int, payload: RejectPayload, db: Session = Depends(get_db)):
+    """任务级打回重做：review/completed/failed → pending（带原因，下次调度重跑）"""
+    task = db.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    if task.status not in ("review", "completed", "failed"):
+        raise HTTPException(status_code=409, detail=f"任务状态 {task.status} 不能打回")
+    task.status = "pending"
+    task.reject_reason = payload.reason or ""
+    task.started_at = None
+    task.completed_at = None
+    db.add(Event(
+        project_id=task.project_id,
+        task_id=task.id,
+        event_type="task.rejected",
+        severity="warning",
+        message=f"任务被打回重做: {task.name}",
+        details={"reason": task.reject_reason},
+        context={},
+    ))
     db.commit()
     db.refresh(task)
     return task

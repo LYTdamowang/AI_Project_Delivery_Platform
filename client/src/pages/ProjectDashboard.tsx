@@ -1,5 +1,6 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
+  acceptTask,
   advanceProject,
   cancelTask,
   createArtifact,
@@ -8,6 +9,7 @@ import {
   fetchProjectStatus,
   fetchStageCheck,
   pauseTask,
+  rejectTask,
   resumeTask,
   reviewProject,
   submitRequirementText,
@@ -165,6 +167,18 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
       await action(id);
       load();
       setSelectedTask(null);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const onRejectTask = async (task: TaskItem) => {
+    const reason = window.prompt('打回原因（将作为下次执行的提示）', '');
+    if (reason === null) return;
+    try {
+      await rejectTask(task.id, reason);
+      setSelectedTask(null);
+      load();
     } catch (e) {
       setError(String(e));
     }
@@ -531,6 +545,30 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             </div>
             <div className="detail-label">优先级</div>
             <div>{selectedTask.priority}</div>
+            {selectedTask.stage && (
+              <>
+                <div className="detail-label">阶段</div>
+                <div>{stageLabel(selectedTask.stage)}</div>
+              </>
+            )}
+            {selectedTask.files_scope.length > 0 && (
+              <>
+                <div className="detail-label">文件范围</div>
+                <div className="mono">{selectedTask.files_scope.join('、')}</div>
+              </>
+            )}
+            {selectedTask.acceptance.length > 0 && (
+              <>
+                <div className="detail-label">验收标准</div>
+                <div>{selectedTask.acceptance.join('；')}</div>
+              </>
+            )}
+            {selectedTask.reject_reason && (
+              <>
+                <div className="detail-label">打回原因</div>
+                <div>{selectedTask.reject_reason}</div>
+              </>
+            )}
             <div className="detail-label">创建时间</div>
             <div><span className="time-chip">{formatTime(selectedTask.created_at)}</span></div>
             <div className="detail-label">开始时间</div>
@@ -539,6 +577,21 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             <div><span className="time-chip">{formatTime(selectedTask.completed_at)}</span></div>
           </div>
           <div className="drawer-actions">
+            {selectedTask.status === 'review' && (
+              <button
+                className="btn btn-primary"
+                onClick={() => runTaskAction(acceptTask, selectedTask.id)}
+              >
+                通过
+              </button>
+            )}
+            {(selectedTask.status === 'review' ||
+              selectedTask.status === 'completed' ||
+              selectedTask.status === 'failed') && (
+              <button className="btn btn-danger" onClick={() => onRejectTask(selectedTask)}>
+                打回重做
+              </button>
+            )}
             {(selectedTask.status === 'pending' || selectedTask.status === 'running') && (
               <button
                 className="btn btn-secondary"
@@ -555,14 +608,16 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                 恢复
               </button>
             )}
-            {selectedTask.status !== 'completed' && selectedTask.status !== 'cancelled' && (
-              <button
-                className="btn btn-danger"
-                onClick={() => runTaskAction(cancelTask, selectedTask.id)}
-              >
-                取消任务
-              </button>
-            )}
+            {selectedTask.status !== 'completed' &&
+              selectedTask.status !== 'cancelled' &&
+              selectedTask.status !== 'review' && (
+                <button
+                  className="btn btn-danger"
+                  onClick={() => runTaskAction(cancelTask, selectedTask.id)}
+                >
+                  取消任务
+                </button>
+              )}
           </div>
         </Drawer>
       )}

@@ -52,6 +52,25 @@
 - 平台只跟踪自己发起的 AgentRun；手动在 Codex 里操作不产生记录
 - 文件变化由工作区同步发现（约定目录自动登记产物）；建议后续加「外部改动检测」（git 状态对比 → `workspace.external_change` 事件）
 
+## 任务级模型与并行策略（2026-12-24 追加）
+
+### 任务级验收（唯一验收单位）
+
+- `Task` 新增字段：`stage`（所属阶段）、`requires_review`（完成后需人工验收）、
+  `files_scope`（预计修改的文件/目录范围）、`acceptance`（验收标准）、`reject_reason`
+- 执行完成时：`requires_review=true` → 任务进入 `review`（待验收），发 `task.review_required` 事件；
+  否则自动 `completed`（发 `task.completed`）
+- `POST /tasks/{id}/accept`：review → completed（发 `task.accepted`）
+- `POST /tasks/{id}/reject`（带 reason）：review/completed/failed → pending，记 `reject_reason`（发 `task.rejected`）
+- 待验收（review）不算 completed：依赖它的下游任务不会就绪
+
+### 并行策略：默认串行，只有 files_scope 不相交才并行
+
+- 调度器选并行批次（`_select_parallel_batch`）：候选任务两两 `files_scope` 必须都非空且不相交才可同批并行
+- 未声明 `files_scope` 的任务视为「可能冲突」→ 只能单独执行
+- 目的：避免并行任务写冲突，也让「文件契约」的低实时性影响可接受
+- 测试：`tests/test_v05_task_model.py`（8 用例）
+
 ## 实施顺序
 
 1. ✅ 需求输入（文本 + 文档上传）

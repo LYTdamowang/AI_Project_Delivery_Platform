@@ -55,6 +55,18 @@ export function cancelTask(taskId: number): Promise<unknown> {
   return request(`${BASE}/tasks/${taskId}/cancel`, { method: 'POST' });
 }
 
+export function acceptTask(taskId: number): Promise<unknown> {
+  return request(`${BASE}/tasks/${taskId}/accept`, { method: 'POST' });
+}
+
+export function rejectTask(taskId: number, reason: string): Promise<unknown> {
+  return request(`${BASE}/tasks/${taskId}/reject`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  });
+}
+
 export function createTask(
   projectId: number,
   payload: { name: string; task_type: string; priority?: number },

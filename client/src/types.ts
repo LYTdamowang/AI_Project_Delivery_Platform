@@ -73,6 +73,11 @@ export interface TaskItem {
   task_type: string;
   status: string;
   priority: number;
+  stage: string | null;
+  requires_review: boolean;
+  files_scope: string[];
+  acceptance: string[];
+  reject_reason: string | null;
   created_at: string | null;
   started_at: string | null;
   completed_at: string | null;

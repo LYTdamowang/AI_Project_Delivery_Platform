@@ -825,6 +825,7 @@ button:disabled {
 .task-status-completed { background: var(--good-soft); color: var(--good-text); }
 .task-status-failed { background: var(--critical-soft); color: var(--critical-text); }
 .task-status-paused { background: var(--warning-soft); color: var(--warning-text); }
+.task-status-review { background: var(--accent-soft); color: var(--accent-strong); }
 .task-status-cancelled { background: var(--neutral-soft); color: var(--muted); }
 
 .task-actions {

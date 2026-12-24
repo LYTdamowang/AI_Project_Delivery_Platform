@@ -46,6 +46,36 @@ def ready_tasks(db: Session, project_id: int) -> list[Task]:
     return ready
 
 
+def _select_parallel_batch(ready: list[Task], capacity: int) -> list[Task]:
+    """从就绪任务中选出可并行执行的一批（V0.5 并行策略）。
+
+    默认串行：只有两个任务都声明了非空 files_scope 且范围不相交，才允许同批并行；
+    未声明 files_scope 的任务视为「可能冲突」——只能单独执行。
+    """
+    if not ready or capacity <= 0:
+        return []
+
+    batch: list[Task] = []
+    for task in ready:
+        if len(batch) >= capacity:
+            break
+        scope = set(task.files_scope or [])
+        if not scope:
+            # 未声明范围：只能单独执行
+            if not batch:
+                return [task]
+            continue
+        compatible = True
+        for other in batch:
+            other_scope = set(other.files_scope or [])
+            if not other_scope or (scope & other_scope):
+                compatible = False
+                break
+        if compatible:
+            batch.append(task)
+    return batch
+
+
 class Scheduler:
     """单项目调度器：一次 tick 启动尽可能多的就绪任务。"""
 
@@ -95,9 +125,10 @@ class Scheduler:
         if capacity == 0:
             return []
 
-        ready = ready_tasks(self.db, project_id)[:capacity]
+        ready = ready_tasks(self.db, project_id)
+        batch = _select_parallel_batch(ready, capacity)
         started: list[int] = []
-        for task in ready:
+        for task in batch:
             await self._run_task(project, task)
             started.append(task.id)
         return started
@@ -153,8 +184,6 @@ class Scheduler:
             run.input_tokens = result.input_tokens
             run.output_tokens = result.output_tokens
             run.completed_at = finished
-            task.status = "completed"
-            task.completed_at = finished
             self._emit(
                 project.id,
                 "agent.completed",
@@ -162,13 +191,26 @@ class Scheduler:
                 task_id=task.id,
                 agent_run_id=run.id,
             )
-            self._emit(
-                project.id,
-                "task.completed",
-                f"任务完成: {task.name}",
-                task_id=task.id,
-                agent_run_id=run.id,
-            )
+            if task.requires_review:
+                # 任务级验收：需要人工确认，等待通过/打回
+                task.status = "review"
+                self._emit(
+                    project.id,
+                    "task.review_required",
+                    f"任务待验收: {task.name}",
+                    task_id=task.id,
+                    agent_run_id=run.id,
+                )
+            else:
+                task.status = "completed"
+                task.completed_at = finished
+                self._emit(
+                    project.id,
+                    "task.completed",
+                    f"任务完成: {task.name}",
+                    task_id=task.id,
+                    agent_run_id=run.id,
+                )
 
         elif result.status == ExecutionStatus.QUOTA_HIT:
             # Plus 额度触达：等待恢复，不计失败、不消耗重试次数
