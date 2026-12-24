@@ -76,3 +76,14 @@
 - WorktreeManager.merge 补提交身份（`-c user.name/email`）
 - 测试：`tests/test_v05_scope_and_worktree.py` 4 用例（worktree 隔离、越界失败、范围内完成并合并、review 通过后合并）
 - 全量 173/173 通过
+
+### 追加：Skills 体系 + 平台组装提示词（2026-12-24）
+
+- `assets/skills/`：7 个阶段 Skill（requirement-analysis / solution-design / ui-prototype /
+  coding-workflow / test-and-fix / documentation / delivery-review）+ README；每个 SKILL.md 含目标、输入、输出路径、
+  验收标准、约束（files_scope）；solution-design 含 `docs/plan/tasks.json` schema 与拆分规则（有歧义默认串行）
+- `services/prompt_builder.py`：`build_task_prompt()` 组装提示词 =
+  Skill 指令 + 任务信息（名称/类型/描述/验收标准/文件范围）+ 项目规则（AGENTS.md）
+  + 已有产物列表 + 上次打回原因 + 输出要求
+- 调度器 `_prepare_task` 用组装后的提示词作为 `ExecutionContext.prompt`
+- 测试：`tests/test_v05_skills_prompt.py` 4 用例；全量 177/177 通过

@@ -23,6 +23,7 @@ from core.config import settings
 from core.interfaces import AgentExecutor, ExecutionContext, ExecutionResult, ExecutionStatus
 from models.database import AgentRun, Event, Project, Task
 from services.pr_flow import PRFlowError, commit_all
+from services.prompt_builder import build_task_prompt
 from services.worktree import WorktreeError, WorktreeManager
 
 # task_type → agent_type 映射
@@ -206,7 +207,7 @@ class Scheduler:
                 project_id=project.id,
                 task_id=task.id,
                 workspace_path=workspace_path,
-                prompt=task.description or task.name,
+                prompt=build_task_prompt(self.db, project, task) or task.description or task.name,
                 agent_type=agent_type,
             )
             for task, run, agent_type, workspace_path in prepared

@@ -43,7 +43,8 @@
 | 额度触达 QUOTA_HIT 等待 | ✅ | scheduler | test_v02_scheduler |
 | AC-03-3 未登录明确提示 | ◐ | 设置页显示；执行器未接 | test_v04_codex_settings |
 | AgentExecutor 抽象 | ✅ | core/interfaces.py、executors/ | test_v01_workspace |
-| Agent 角色 / Skills 形式复用 | ❌ | 无 Skills 体系 | — |
+| Agent 角色 / Skills 形式复用 | ◐ | `assets/skills/` 7 个 SKILL.md（需求分析/方案设计/原型/开发/测试修复/文档/交付检查）；工作流自动驱动待做 | test_v05_skills_prompt |
+| 提示词由平台组装（Skill + 任务信息 + AGENTS.md + 已有产物 + 打回原因）| ✅ | services/prompt_builder.py → 调度器传入 ExecutionContext.prompt | test_v05_skills_prompt |
 | AgentRun 记录（状态/日志/会话/Token/耗时/失败原因）| ◐ | 记录状态/Token/时间；日志/会话未接真实执行器 | test_v01_api |
 | 多个写入型 Agent 并行：Worktree 隔离 | ✅ | scheduler._prepare_task + WorktreeManager | test_v05_scope_and_worktree |
 | 合并后执行集成测试 | ❌ | 有合并（finalize_task_worktree），合并后无集成测试 | — |
