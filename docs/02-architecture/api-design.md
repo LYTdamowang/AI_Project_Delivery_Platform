@@ -1,0 +1,165 @@
+# API 设计
+
+版本：v0.1 · 2026-12-24
+
+---
+
+## 1. 通用约定
+
+| 项目 | 约定 |
+|------|------|
+| 基础路径 | `/api/v1` |
+| 认证 | V0.1 无认证（本地单用户）；V3 加 JWT |
+| 内容类型 | `application/json`，UTF-8 |
+| 时间格式 | ISO 8601，UTC，示例：`2026-12-24T08:00:00Z` |
+| 分页 | `?page=1&page_size=20`（默认不分页，返回全量）|
+| 错误响应 | `{"detail": "错误描述"}` |
+| 成功响应 | 直接返回资源对象或列表 |
+
+**HTTP 状态码约定**
+
+| 状态码 | 含义 |
+|--------|------|
+| 200 | 查询/更新成功 |
+| 201 | 创建成功 |
+| 400 | 请求参数错误（含 DAG 环检测失败）|
+| 404 | 资源不存在 |
+| 409 | 状态冲突（如非法的阶段跳转）|
+| 422 | 请求体验证失败（FastAPI 默认）|
+| 500 | 服务器内部错误 |
+
+---
+
+## 2. 现有路由（V0.1）
+
+### 2.1 项目管理 `/projects`
+
+| 方法 | 路径 | 描述 | AC |
+|------|------|------|----|
+| GET | `/projects` | 列出所有项目 | AC-01-1 |
+| POST | `/projects` | 创建项目 | AC-01-2 |
+| GET | `/projects/{id}` | 获取单个项目 | — |
+| PATCH | `/projects/{id}` | 更新项目（状态/优先级等）| — |
+| DELETE | `/projects/{id}` | 删除项目 | — |
+
+**POST /projects 请求体**
+```json
+{
+  "name": "企业管理系统",
+  "customer": "客户A",
+  "priority": "high",
+  "description": "...",
+  "due_date": "2027-03-01T00:00:00Z",
+  "technology_type": "web",
+  "technology_stack": {"language": "java", "framework": "spring-boot"},
+  "template_id": null
+}
+```
+
+### 2.2 任务管理 `/tasks`
+
+| 方法 | 路径 | 描述 | AC |
+|------|------|------|----|
+| GET | `/tasks` | 列出任务（`?project_id=`）| — |
+| POST | `/tasks` | 创建任务 | — |
+| GET | `/tasks/{id}` | 获取单个任务 | — |
+| DELETE | `/tasks/{id}` | 删除任务 | — |
+
+### 2.3 Agent Run `/agents`
+
+| 方法 | 路径 | 描述 | AC |
+|------|------|------|----|
+| GET | `/agents` | 列出执行记录（`?task_id=`/`?project_id=`）| AC-03-1 |
+| POST | `/agents` | 创建 AgentRun 记录 | — |
+| GET | `/agents/{id}` | 获取单条执行记录 | — |
+
+### 2.4 事件 `/events`
+
+| 方法 | 路径 | 描述 | AC |
+|------|------|------|----|
+| GET | `/events` | 查询事件（`?project_id=`/`?agent_run_id=`/`?event_type=`）| AC-09-1 |
+| POST | `/events` | 记录事件（调度器/测试写入用）| — |
+
+### 2.5 产物 `/artifacts`
+
+| 方法 | 路径 | 描述 |
+|------|------|------|
+| GET | `/artifacts` | 列出产物（`?project_id=`/`?document_type=`）|
+| POST | `/artifacts` | 登记产物记录 |
+| DELETE | `/artifacts/{id}` | 删除产物记录 |
+
+### 2.6 模板 `/templates`
+
+| 方法 | 路径 | 描述 |
+|------|------|------|
+| GET | `/templates` | 列出模板（`?active_only=true`）|
+| POST | `/templates` | 新增模板记录 |
+| GET | `/templates/{id}` | 获取模板详情 |
+| DELETE | `/templates/{id}` | 删除模板 |
+
+### 2.7 系统
+
+| 方法 | 路径 | 描述 |
+|------|------|------|
+| GET | `/health` | 健康检查 |
+| GET | `/` | 服务信息 |
+
+---
+
+## 3. 规划路由（V0.2 ～ V0.5）
+
+### V0.2 — 工作流与调度
+
+| 方法 | 路径 | 描述 |
+|------|------|------|
+| POST | `/projects/{id}/advance` | 推进阶段（触发门禁检查）|
+| POST | `/projects/{id}/cancel` | 取消项目 |
+| POST | `/projects/{id}/review` | 人工确认（`human_reviewed=true`）|
+| POST | `/tasks/{id}/cancel` | 取消任务 |
+| POST | `/agents/{id}/cancel` | 取消 AgentRun |
+| POST | `/agents/{id}/resume` | 恢复暂停的 AgentRun |
+| GET | `/projects/{id}/dag` | 获取任务 DAG 结构（用于前端可视化）|
+
+### V0.3 — 技术栈适配
+
+| 方法 | 路径 | 描述 |
+|------|------|------|
+| POST | `/adapters/detect` | AI 识别技术栈并推荐 Adapter |
+| GET | `/adapters` | 列出所有 Adapter（`?verified_only=true`）|
+| GET | `/adapters/{id}` | 获取 Adapter 详情 |
+| POST | `/adapters/{id}/verify` | 触发 Adapter 验证 |
+| GET | `/environment/check` | 检测本机执行环境 |
+| GET | `/components` | 列出 TechnologyComponent（`?project_id=`）|
+| POST | `/components` | 创建 TechnologyComponent |
+
+### V0.4 — 可视化与实时
+
+| 方法 | 路径 | 描述 |
+|------|------|------|
+| GET | `/projects/{id}/status` | 项目仪表盘数据（阶段+产物+最近事件）|
+| GET | `/artifacts/{id}/content` | 获取产物文件内容（Markdown 渲染用）|
+| WS | `/ws/events` | WebSocket 事件流（`?project_id=`）|
+| GET | `/stream/events` | SSE 事件流（`?project_id=`）|
+
+### V0.5 — 交付
+
+| 方法 | 路径 | 描述 |
+|------|------|------|
+| POST | `/projects/{id}/deliver` | 触发交付流程（生成交付包）|
+| GET | `/projects/{id}/delivery-package` | 下载交付包 |
+| GET | `/projects/{id}/coverage` | 获取需求覆盖矩阵 |
+
+---
+
+## 4. 错误码约定
+
+| code | 含义 |
+|------|------|
+| `PROJECT_NOT_FOUND` | 项目不存在 |
+| `TASK_NOT_FOUND` | 任务不存在 |
+| `INVALID_STATUS_TRANSITION` | 非法的状态跳转 |
+| `DAG_CYCLE_DETECTED` | depends_on 导致环 |
+| `GATE_CHECK_FAILED` | 门禁检查失败，附带未满足条件列表 |
+| `AGENT_NOT_AUTHENTICATED` | Codex 未登录（AC-03-3）|
+| `QUOTA_HIT` | Plus 额度触达上限 |
+| `ADAPTER_NOT_VERIFIED` | Adapter 未经验证（AC-05-1）|
