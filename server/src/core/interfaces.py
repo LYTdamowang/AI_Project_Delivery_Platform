@@ -133,3 +133,41 @@ class GitProvider(Protocol):
         """合并 PR（高风险操作，需审批）。"""
         ...
 
+
+# ─── TemplateSource（V0.2，FR-04；OPEN-01 预留）─────────────────────────────
+
+@dataclass
+class TemplateCandidate:
+    """模板候选（匹配结果）"""
+
+    id: int
+    name: str
+    description: str
+    tech_stack: dict  # {"technology_type": ..., "technology_stack": {...}, "tags": [...]}
+    source_path: str
+    score: float = 0.0
+
+
+class TemplateSource(Protocol):
+    """
+    模板来源抽象。
+    实现类：DbTemplateSource（V0.2 demo 模板库；OPEN-01 真实模板库接入后扩展）。
+    """
+
+    def search(
+        self,
+        technology_type: str = "",
+        technology_stack: dict | None = None,
+        limit: int = 5,
+    ) -> list[TemplateCandidate]:
+        """按技术栈搜索模板，返回按得分降序的候选列表。"""
+        ...
+
+    def get(self, template_id: int) -> TemplateCandidate | None:
+        """按 ID 获取模板详情。"""
+        ...
+
+    def copy_to(self, template_id: int, dest_path: str) -> None:
+        """将模板文件复制到目标路径。"""
+        ...
+

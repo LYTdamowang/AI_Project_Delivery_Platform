@@ -7,11 +7,17 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-# GAP-04：在导入 main 之前切换数据库到测试临时文件，
-# 使 lifespan 里的 init_db() 也不会触碰真实 data/app.db。
-# 环境变量优先级高于 .env，因此能稳定生效。
+# GAP-04：在导入 main（进而导入 core.database 创建 engine）之前，
+# 把 settings.database_url 指向测试临时文件，使 lifespan 里的 init_db()
+# 也不会触碰真实 data/app.db。
+# 注意：Windows 的 os.environ 会把键名转成大写，而 Settings.case_sensitive=True
+# 会按字段名精确匹配，因此环境变量覆盖在 Windows 上不生效，改为直接修改 settings。
 _TEST_DB = os.path.join(os.path.dirname(__file__), f".tmp_test_{os.getpid()}.db")
-os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB.replace(os.sep, '/')}"
+_TEST_DB_URL = f"sqlite:///{_TEST_DB.replace(os.sep, '/')}"
+
+from core.config import settings
+
+settings.database_url = _TEST_DB_URL
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,7 +26,6 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from main import app
-from core.config import settings
 from core.database import get_db
 from models.database import Base
 

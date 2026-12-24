@@ -168,6 +168,7 @@ class AgentRunStatus(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
     TIMEOUT = "timeout"
+    WAITING = "waiting"  # Plus 额度触达上限，等待恢复（不计失败，ADR-003）
 
 
 class AgentType(str, Enum):

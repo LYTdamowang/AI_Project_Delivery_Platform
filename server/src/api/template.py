@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from core.database import get_db
 from models.database import Template
 from schemas import TemplateResponse
+from services.template_source import DbTemplateSource, seed_demo_templates
 
 router = APIRouter()
 
@@ -42,6 +43,46 @@ def create_template(
     db.commit()
     db.refresh(template)
     return template
+
+
+@router.post("/seed-demo")
+def seed_demo(db: Session = Depends(get_db)):
+    """导入 demo 模板到 templates 表（OPEN-01 前的占位，幂等）"""
+    count = seed_demo_templates(db)
+    return {"seeded": count}
+
+
+@router.get("/match")
+def match_templates(
+    technology_type: str = "",
+    language: str | None = None,
+    framework: str | None = None,
+    limit: int = 5,
+    db: Session = Depends(get_db),
+):
+    """按技术类型与技术栈匹配模板，返回按得分降序的候选（FR-04）"""
+    stack: dict = {}
+    if language:
+        stack["language"] = language
+    if framework:
+        stack["framework"] = framework
+    source = DbTemplateSource(db)
+    candidates = source.search(
+        technology_type=technology_type,
+        technology_stack=stack,
+        limit=limit,
+    )
+    return [
+        {
+            "id": c.id,
+            "name": c.name,
+            "description": c.description,
+            "tech_stack": c.tech_stack,
+            "source_path": c.source_path,
+            "score": c.score,
+        }
+        for c in candidates
+    ]
 
 
 @router.get("/{template_id}", response_model=TemplateResponse)

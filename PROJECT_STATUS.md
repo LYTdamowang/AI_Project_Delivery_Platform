@@ -13,8 +13,8 @@
 | 01 需求分析 | ✅ | ✅ | FR-01~FR-11 含 AC 编号；OPEN-01~03 预留接口；OPEN-04 已确认 | [requirements-spec](docs/01-requirements/requirements-spec.md) · [open-questions](docs/01-requirements/open-questions.md) · [stage-report](docs/01-requirements/stage-report.md) |
 | 02 技术方案 | ✅ | ✅ | 7 份设计文档 + 5 份 ADR 产出；接口层含 TBD-04 未核实项标注；GAP-01 补偿完成 | [architecture](docs/02-architecture/architecture-overview.md) · [interfaces](docs/02-architecture/module-interfaces.md) · [data-model](docs/02-architecture/data-model.md) · [workflow](docs/02-architecture/workflow-design.md) · [events](docs/02-architecture/event-model.md) · [api](docs/02-architecture/api-design.md) · [ADR×5](docs/02-architecture/adr/ADR-001-sqlite-storage.md) · [stage-report](docs/02-architecture/stage-report.md) |
 | 03 UI 原型 | ⬜ | — | — | — |
-| 04 开发 | ◐ | — | V0.1 核心 API + 工作区初始化 + AgentExecutor 抽象/Mock + GitProvider：47/47 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) |
-| 05 测试 | ◐ | — | 测试 47/47 通过（隔离已修复）；测试报告待落档 | [test_v01_api.py](server/tests/test_v01_api.py) · [test_v01_workspace.py](server/tests/test_v01_workspace.py) · [test_v01_git_provider.py](server/tests/test_v01_git_provider.py) |
+| 04 开发 | ◐ | — | V0.1 完成；V0.2 状态机/门禁 + DAG 调度 + 模板匹配完成：66/66 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) |
+| 05 测试 | ◐ | — | 测试 66/66 通过；测试报告待落档 | [test_v01_api.py](server/tests/test_v01_api.py) · [test_v01_workspace.py](server/tests/test_v01_workspace.py) · [test_v01_git_provider.py](server/tests/test_v01_git_provider.py) · [test_v02_workflow.py](server/tests/test_v02_workflow.py) · [test_v02_scheduler.py](server/tests/test_v02_scheduler.py) · [test_v02_templates.py](server/tests/test_v02_templates.py) |
 | 06 交付 | ⬜ | — | — | — |
 
 ---
@@ -33,6 +33,18 @@
 
 ---
 
+## V0.2 任务清单
+
+| 编号 | 任务 | 状态 | 产出 |
+|------|------|------|------|
+| V0.2-01 | 阶段状态机 + 门禁检查 + advance/review/cancel API | ✅ | [state_machine.py](server/src/workflow/state_machine.py) · [workflow_engine.py](server/src/services/workflow_engine.py) · [project.py](server/src/api/project.py) |
+| V0.2-02 | 任务 DAG 调度 + 并发控制 + 重试熔断 + QUOTA_HIT 等待 | ✅ | [scheduler.py](server/src/services/scheduler.py) · [api/scheduler.py](server/src/api/scheduler.py) |
+| V0.2-03 | 模板匹配（demo 模板库，OPEN-01 占位） | ✅ | [template_source.py](server/src/services/template_source.py) · `assets/templates/projects/` |
+| V0.2-04 | Git Worktree 隔离 | ⬜ | — |
+| V0.2-05 | GitHub 分支 + PR 任务交付流程 | ⬜ | — |
+
+---
+
 ## 已知差距与偏差记录
 
 | 编号 | 描述 | 影响 | 状态 | 计划 |
@@ -48,6 +60,8 @@
 
 | Commit | 描述 |
 |--------|------|
+| `0abe94f` | feat(git): V0.1-07 GitProvider 接口 + GitHubProvider |
+| `69260ae` | feat(workspace): V0.1-03 工作区初始化服务 + V0.1-04 AgentExecutor 抽象与 MockExecutor |
 | `0dfc9b2` | fix(gaps): 修复 GAP-02/03/04；补充工作区结构设计文档 |
 | `16fd0cc` | docs(arch): 阶段02 技术方案设计文档（架构、接口、数据模型、状态机、事件、API、ADR×5）；新增门禁机制与 PROJECT_STATUS |
 | `0487e9e` | docs(readme): 修正配置说明为 Plus 账号驱动；统一换行符为 LF |

@@ -1,0 +1,7 @@
+name: 移动端应用
+description: Android 移动端应用脚手架（Kotlin）
+technology_type: mobile
+technology_stack:
+  language: kotlin
+  framework: android
+tags: [android, mobile, 移动端]

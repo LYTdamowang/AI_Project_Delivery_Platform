@@ -112,13 +112,16 @@
 
 | 方法 | 路径 | 描述 |
 |------|------|------|
-| POST | `/projects/{id}/advance` | 推进阶段（触发门禁检查）|
+| POST | `/projects/{id}/advance` | 推进阶段（触发门禁检查，`?target=` 可选）|
 | POST | `/projects/{id}/cancel` | 取消项目 |
-| POST | `/projects/{id}/review` | 人工确认（`human_reviewed=true`）|
-| POST | `/tasks/{id}/cancel` | 取消任务 |
-| POST | `/agents/{id}/cancel` | 取消 AgentRun |
-| POST | `/agents/{id}/resume` | 恢复暂停的 AgentRun |
-| GET | `/projects/{id}/dag` | 获取任务 DAG 结构（用于前端可视化）|
+| POST | `/projects/{id}/review` | 人工确认（`?approved=true/false`）|
+| POST | `/scheduler/{project_id}/tick` | 执行一轮任务调度（DAG 就绪 + 并发控制）|
+| POST | `/templates/seed-demo` | 导入 demo 模板（OPEN-01 前占位，幂等）|
+| GET | `/templates/match` | 模板匹配（`?technology_type=&language=&framework=`）|
+| POST | `/tasks/{id}/cancel` | 取消任务（V0.2 后续）|
+| POST | `/agents/{id}/cancel` | 取消 AgentRun（V0.2 后续）|
+| POST | `/agents/{id}/resume` | 恢复暂停的 AgentRun（V0.2 后续）|
+| GET | `/projects/{id}/dag` | 获取任务 DAG 结构（V0.2 后续，用于前端可视化）|
 
 ### V0.3 — 技术栈适配
 

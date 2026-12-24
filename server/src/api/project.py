@@ -10,6 +10,12 @@ from models.database import Event, Project
 from schemas import (
     ProjectCreate, ProjectResponse, ProjectUpdate, ResponseModel,
 )
+from services.workflow_engine import (
+    GateCheckFailed,
+    InvalidTransitionError,
+    ProjectNotFound,
+    WorkflowEngine,
+)
 from services.workspace_init import WorkspaceInitService
 
 router = APIRouter()
@@ -105,3 +111,60 @@ def delete_project(project_id: int, db: Session = Depends(get_db)):
     db.delete(project)
     db.commit()
     return ResponseModel(success=True, message="项目已删除")
+
+
+# ─── 阶段状态机操作（V0.2，FR-02）───────────────────────────────────────────
+
+@router.post("/{project_id}/advance", response_model=ProjectResponse)
+def advance_project(project_id: int, target: str | None = None, db: Session = Depends(get_db)):
+    """推进到下一阶段（执行门禁检查）；testing 等分叉状态需显式指定 target"""
+    engine = WorkflowEngine(db)
+    try:
+        return engine.advance(project_id, target)
+    except ProjectNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except GateCheckFailed as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "GATE_CHECK_FAILED", "missing": exc.missing},
+        )
+    except InvalidTransitionError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "INVALID_STATUS_TRANSITION", "message": str(exc)},
+        )
+
+
+@router.post("/{project_id}/review", response_model=ProjectResponse)
+def review_project(project_id: int, approved: bool, db: Session = Depends(get_db)):
+    """人工确认（approved=true）或打回（approved=false）评审状态"""
+    engine = WorkflowEngine(db)
+    try:
+        return engine.review(project_id, approved)
+    except ProjectNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except GateCheckFailed as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "GATE_CHECK_FAILED", "missing": exc.missing},
+        )
+    except InvalidTransitionError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "INVALID_STATUS_TRANSITION", "message": str(exc)},
+        )
+
+
+@router.post("/{project_id}/cancel", response_model=ProjectResponse)
+def cancel_project(project_id: int, db: Session = Depends(get_db)):
+    """取消项目"""
+    engine = WorkflowEngine(db)
+    try:
+        return engine.cancel(project_id)
+    except ProjectNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except InvalidTransitionError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "INVALID_STATUS_TRANSITION", "message": str(exc)},
+        )

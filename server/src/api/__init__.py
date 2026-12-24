@@ -4,7 +4,7 @@ AI Project Delivery Platform - API 路由聚合
 
 from fastapi import APIRouter
 
-from api import project, task, agent, event, artifact, template
+from api import project, task, agent, event, artifact, template, scheduler
 
 router = APIRouter()
 
@@ -15,6 +15,7 @@ router.include_router(agent.router, prefix="/agents", tags=["agents"])
 router.include_router(event.router, prefix="/events", tags=["events"])
 router.include_router(artifact.router, prefix="/artifacts", tags=["artifacts"])
 router.include_router(template.router, prefix="/templates", tags=["templates"])
+router.include_router(scheduler.router, prefix="/scheduler", tags=["scheduler"])
 
 
 @router.get("/health")

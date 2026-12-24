@@ -21,6 +21,16 @@
 | V0.1-06 | 单元测试与集成测试，输出测试报告 | FR-07 | ◐（34/34 通过；测试报告待落档）|
 | V0.1-07 | GitProvider 接口 + GitHub 实现（关联/创建仓库、推送）；本平台仓库关联 GitHub 远程 | FR-11 | ☑ |
 
+## V0.2 多项目管理、任务调度、模板匹配
+
+| 编号 | 任务 | 关联需求 | 状态 |
+|------|------|----------|------|
+| V0.2-01 | 阶段状态机 + 门禁检查 + advance/review/cancel API | FR-02 | ☑ |
+| V0.2-02 | 任务 DAG 调度 + 并发控制 + 重试熔断 + QUOTA_HIT 等待 | FR-02、FR-03 | ☑ |
+| V0.2-03 | 模板匹配（demo 模板库 + DbTemplateSource + /templates/match） | FR-04（OPEN-01 占位） | ☑ |
+| V0.2-04 | Git Worktree 隔离 | FR-03 | ☐ |
+| V0.2-05 | GitHub 分支 + PR 任务交付流程 | FR-11 | ☐ |
+
 ## 后续版本
 
 - V0.2：多项目调度器、任务 DAG、并发控制、Git Worktree 隔离、模板匹配、基于 GitHub 分支 + PR 的任务交付流程

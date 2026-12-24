@@ -18,6 +18,9 @@ workspaces/
 .env
 *.local.yaml
 
+# 测试临时数据库
+server/tests/.tmp_test_*.db
+
 # IDE
 .idea/
 .vscode/

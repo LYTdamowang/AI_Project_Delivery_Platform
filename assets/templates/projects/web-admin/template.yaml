@@ -1,0 +1,7 @@
+name: Web 管理后台
+description: 通用后台管理系统脚手架（React + TypeScript）
+technology_type: web
+technology_stack:
+  language: typescript
+  framework: react
+tags: [admin, dashboard, 管理后台]

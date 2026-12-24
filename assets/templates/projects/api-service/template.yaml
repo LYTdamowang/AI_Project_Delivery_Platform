@@ -1,0 +1,7 @@
+name: API 服务
+description: 后端 API 服务脚手架（Python + FastAPI）
+technology_type: backend
+technology_stack:
+  language: python
+  framework: fastapi
+tags: [api, backend, 服务]

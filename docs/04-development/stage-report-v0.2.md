@@ -1,0 +1,55 @@
+# 阶段报告 — V0.2（第一批：状态机/门禁、DAG 调度、模板匹配）
+
+- 日期：2026-12-24
+- 对应需求：FR-02（工作流编排）、FR-04（模板匹配，OPEN-01 占位）、FR-03（QUOTA_HIT）
+
+## 执行内容
+
+1. **阶段状态机 + 门禁检查**（V0.2-01）
+   - `workflow/state_machine.py`：12 状态迁移表（与 data-model.md 一致）、REVIEW_STATES、GATES 门禁表
+   - `services/workflow_engine.py`：`WorkflowEngine.advance / review / cancel`
+     - 门禁检查：工作区存在、产物类型已登记、人工确认
+     - 门禁失败：写 `project.stage_blocked` 事件（含 missing 列表）并抛出 `GateCheckFailed`
+     - 事件：`project.stage_advanced`、`human_review.required`、`human_review.done`、`project.completed`、`project.cancelled`
+   - `api/project.py`：新增 `POST /projects/{id}/advance?target=`、`/review?approved=`、`/cancel`
+     - 错误码：409 `GATE_CHECK_FAILED` / `INVALID_STATUS_TRANSITION`，404 项目不存在
+2. **任务 DAG 调度器**（V0.2-02）
+   - `services/scheduler.py`：`ready_tasks()`（依赖全部 completed 才就绪，按优先级+ID 排序）、`Scheduler.tick()`
+     - 并发控制：`max_concurrent_tasks`（单项目）与 `codex_max_concurrency`（全局 AgentRun）双重上限
+     - 执行：调用 AgentExecutor，记录 AgentRun 与事件（task.started / agent.started / agent.completed / task.completed / agent.failed / agent.retrying / task.circuit_broken / quota.hit）
+     - 重试熔断：失败次数达到 `max_retry_count` → 任务 failed + `task.circuit_broken`
+     - QUOTA_HIT：任务回到 pending，run 置 waiting，不计失败（ADR-003）
+   - `api/scheduler.py`：`POST /scheduler/{project_id}/tick`（执行器未实现时返回 503）
+   - `schemas`：`AgentRunStatus` 增加 `waiting`
+3. **模板匹配（demo 模板库，OPEN-01 占位）**（V0.2-03）
+   - `core/interfaces.py`：`TemplateCandidate`、`TemplateSource` Protocol
+   - `services/template_source.py`：`seed_demo_templates()`（幂等 upsert）、`DbTemplateSource.search/get/copy_to`
+     - 打分：technology_type 相同 +3；stack 键值相同每项 +2；tag 命中查询文本 +1
+   - `assets/templates/projects/`：demo 模板 3 个（web-admin / api-service / mobile-app）
+   - `api/template.py`：`POST /templates/seed-demo`、`GET /templates/match`
+4. 文档同步：api-design.md（V0.2 路由）、task-list.md（V0.2 清单）、PROJECT_STATUS.md
+
+## 产生的文件
+
+- `server/src/workflow/state_machine.py`
+- `server/src/services/workflow_engine.py`、`server/src/services/scheduler.py`、`server/src/services/template_source.py`
+- `server/src/api/scheduler.py`
+- `assets/templates/projects/{web-admin,api-service,mobile-app}/`
+- `server/tests/test_v02_workflow.py`、`test_v02_scheduler.py`、`test_v02_templates.py`
+- 修改：`server/src/api/project.py`、`server/src/api/template.py`、`server/src/api/__init__.py`、`server/src/schemas/__init__.py`、`server/src/core/interfaces.py`
+
+## 测试结果
+
+```
+66 passed, 2 warnings in 8.42s
+```
+
+新增 19 个用例：
+- 状态机：完整流程 happy path、门禁失败事件、评审打回、非法迁移、取消、事件留痕
+- 调度器：依赖未完成不启动（AC-02-2）、并发上限、成功执行与事件、重试熔断（AC-02-3）、QUOTA_HIT 等待
+- 模板：seed 幂等、web/backend 匹配与得分、无命中、limit、copy_to 排除 template.yaml
+
+## 验收状态
+
+V0.2-01 / V0.2-02 / V0.2-03 ✅ 完成。
+V0.2-04（Git Worktree 隔离）、V0.2-05（GitHub 分支 + PR 任务交付流程）待下一批。
