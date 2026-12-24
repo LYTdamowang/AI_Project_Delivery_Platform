@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { fetchArtifactContent } from '../api';
 import type { ArtifactContent, ArtifactItem } from '../types';
+import { formatTime } from '../utils';
 
 export default function ArtifactViewer({ artifact }: { artifact: ArtifactItem }) {
   const [data, setData] = useState<ArtifactContent | null>(null);
@@ -22,6 +23,7 @@ export default function ArtifactViewer({ artifact }: { artifact: ArtifactItem })
     <div className="artifact-viewer">
       <div className="viewer-actions">
         <span className="muted">{artifact.file_path}</span>
+        <span className="time-strong">登记于 {formatTime(artifact.created_at)}</span>
         <a
           className="btn btn-secondary btn-sm"
           href={`/api/v1/artifacts/${artifact.id}/download`}
