@@ -41,6 +41,16 @@
 | V0.3-04 | 自动构建/自动测试接入工作流（Adapter 与 QualityRunner 接到任务与阶段推进） | FR-07 | ☑ |
 | V0.3-05 | TechnologyComponent 模型（一个 Project 多个技术组件） | FR-05 | ☑ |
 
+## V0.4 可视化前端与实时事件
+
+| 编号 | 任务 | 关联需求 | 状态 |
+|------|------|----------|------|
+| V0.4-01 | 后端仪表盘接口（GET /projects/{id}/status）+ 产物内容读取（GET /artifacts/{id}/content） | FR-09 | ☑ |
+| V0.4-02 | React 前端：项目列表 + 项目仪表盘 + 文档产物浏览（Markdown 渲染） | FR-09 | ☑ |
+| V0.4-03 | 实时事件（WebSocket / SSE） | FR-09 | ☐ |
+| V0.4-04 | 暂停 / 恢复操作 | FR-09 | ☐ |
+| V0.4-05 | 前端截图存档（artifacts/screenshots/development/v04-*.png） | AGENTS.md | ☑ |
+
 ## 后续版本
 
 - V0.2：多项目调度器、任务 DAG、并发控制、Git Worktree 隔离、模板匹配、基于 GitHub 分支 + PR 的任务交付流程

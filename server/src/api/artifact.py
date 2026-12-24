@@ -2,11 +2,13 @@
 文档产物记录 API（对应 FR-08）
 """
 
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from models.database import DocumentArtifact
+from models.database import DocumentArtifact, Project
 from schemas import DocumentArtifactResponse
 
 router = APIRouter()
@@ -60,3 +62,42 @@ def delete_artifact(artifact_id: int, db: Session = Depends(get_db)):
     db.delete(artifact)
     db.commit()
     return {"success": True, "message": "产物记录已删除"}
+
+
+@router.get("/{artifact_id}/content")
+def get_artifact_content(artifact_id: int, db: Session = Depends(get_db)):
+    """读取产物文件内容（前端文档浏览用，FR-09 V0.4）"""
+    artifact = db.get(DocumentArtifact, artifact_id)
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="产物记录不存在")
+
+    project = db.get(Project, artifact.project_id)
+    raw = Path(artifact.file_path or "")
+    candidates: list[Path] = []
+    if raw.is_absolute():
+        candidates.append(raw)
+    else:
+        if project is not None and project.project_path:
+            candidates.append(Path(project.project_path) / raw)
+        candidates.append(raw)
+
+    resolved: Path | None = None
+    content: str | None = None
+    for candidate in candidates:
+        if candidate.is_file():
+            resolved = candidate
+            try:
+                content = candidate.read_text(encoding="utf-8", errors="replace")[:200_000]
+            except OSError:
+                content = None
+            break
+
+    return {
+        "id": artifact.id,
+        "document_name": artifact.document_name,
+        "document_type": artifact.document_type,
+        "file_path": artifact.file_path,
+        "resolved_path": str(resolved) if resolved else None,
+        "exists": resolved is not None,
+        "content": content,
+    }

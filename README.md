@@ -94,3 +94,12 @@ cd ..
 PYTHONPATH=src pytest tests/ -v
 ```
 
+## 快速开始（前端）
+
+```bash
+cd client
+npm install
+npm run dev        # http://localhost:3000，/api 自动代理到 127.0.0.1:8000
+npm run build      # 类型检查 + 生产构建
+```
+

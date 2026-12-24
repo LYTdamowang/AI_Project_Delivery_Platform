@@ -1,0 +1,17 @@
+import type { EventItem } from '../types';
+import { formatTime } from '../utils';
+
+export default function EventTimeline({ events }: { events: EventItem[] }) {
+  if (events.length === 0) return <p className="muted">暂无事件</p>;
+  return (
+    <ul className="timeline">
+      {events.map((e) => (
+        <li key={e.id} className={`severity-${e.severity}`}>
+          <span className="time">{formatTime(e.created_at)}</span>
+          <span className="event-type">{e.event_type}</span>
+          <span>{e.message}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

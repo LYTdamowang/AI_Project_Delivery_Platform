@@ -144,10 +144,10 @@
 
 | 方法 | 路径 | 描述 |
 |------|------|------|
-| GET | `/projects/{id}/status` | 项目仪表盘数据（阶段+产物+最近事件）|
-| GET | `/artifacts/{id}/content` | 获取产物文件内容（Markdown 渲染用）|
-| WS | `/ws/events` | WebSocket 事件流（`?project_id=`）|
-| GET | `/stream/events` | SSE 事件流（`?project_id=`）|
+| GET | `/projects/{id}/status` | 项目仪表盘数据（项目信息 + 统计 + 产物 + 最近事件）✅ 已实现 |
+| GET | `/artifacts/{id}/content` | 获取产物文件内容（Markdown 渲染用）✅ 已实现 |
+| WS | `/ws/events` | WebSocket 事件流（`?project_id=`，待实现）|
+| GET | `/stream/events` | SSE 事件流（`?project_id=`，待实现）|
 
 ### V0.5 — 交付
 

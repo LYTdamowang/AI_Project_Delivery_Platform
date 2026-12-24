@@ -1,0 +1,65 @@
+export interface Project {
+  id: number;
+  name: string;
+  description: string | null;
+  customer: string | null;
+  status: string;
+  priority: string;
+  technology_type: string | null;
+  project_path: string | null;
+  git_repository: string | null;
+  needs_human_review: boolean;
+  human_reviewed: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+  completed_at: string | null;
+}
+
+export interface ArtifactItem {
+  id: number;
+  document_type: string;
+  document_name: string;
+  file_path: string;
+  stage: string | null;
+  version: string;
+  created_at: string | null;
+}
+
+export interface EventItem {
+  id: number;
+  event_type: string;
+  severity: string;
+  message: string | null;
+  task_id: number | null;
+  agent_run_id: number | null;
+  created_at: string | null;
+}
+
+export interface ProjectStatus {
+  project: Project;
+  tasks: {
+    total: number;
+    pending: number;
+    running: number;
+    completed: number;
+    failed: number;
+  };
+  agent_runs: {
+    total: number;
+    running: number;
+    completed: number;
+    failed: number;
+  };
+  artifacts: ArtifactItem[];
+  recent_events: EventItem[];
+}
+
+export interface ArtifactContent {
+  id: number;
+  document_name: string;
+  document_type: string;
+  file_path: string;
+  resolved_path: string | null;
+  exists: boolean;
+  content: string | null;
+}

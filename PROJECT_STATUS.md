@@ -13,8 +13,8 @@
 | 01 需求分析 | ✅ | ✅ | FR-01~FR-11 含 AC 编号；OPEN-01~03 预留接口；OPEN-04 已确认 | [requirements-spec](docs/01-requirements/requirements-spec.md) · [open-questions](docs/01-requirements/open-questions.md) · [stage-report](docs/01-requirements/stage-report.md) |
 | 02 技术方案 | ✅ | ✅ | 7 份设计文档 + 5 份 ADR 产出；接口层含 TBD-04 未核实项标注；GAP-01 补偿完成 | [architecture](docs/02-architecture/architecture-overview.md) · [interfaces](docs/02-architecture/module-interfaces.md) · [data-model](docs/02-architecture/data-model.md) · [workflow](docs/02-architecture/workflow-design.md) · [events](docs/02-architecture/event-model.md) · [api](docs/02-architecture/api-design.md) · [ADR×5](docs/02-architecture/adr/ADR-001-sqlite-storage.md) · [stage-report](docs/02-architecture/stage-report.md) |
 | 03 UI 原型 | ⬜ | — | — | — |
-| 04 开发 | ◐ | — | V0.1、V0.2、V0.3 全部完成：117/117 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) · [stage-report-v0.3](docs/04-development/stage-report-v0.3.md) |
-| 05 测试 | ◐ | — | 测试 117/117 通过；测试报告待落档 | 全部测试见 `server/tests/` |
+| 04 开发 | ◐ | — | V0.1~V0.3 完成；V0.4 第一批（仪表盘后端接口 + React 前端仪表盘/产物浏览 + 截图）完成：122/122 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) · [stage-report-v0.3](docs/04-development/stage-report-v0.3.md) · [stage-report-v0.4](docs/04-development/stage-report-v0.4.md) |
+| 05 测试 | ◐ | — | 测试 122/122 通过；测试报告待落档 | 全部测试见 `server/tests/` |
 | 06 交付 | ⬜ | — | — | — |
 
 ---
@@ -54,6 +54,18 @@
 | V0.3-03 | 技术栈识别 + Adapter 声明式规格 + 验证入库 | ✅ | [adapters.py](server/src/services/adapters.py) · [api/adapter.py](server/src/api/adapter.py) |
 | V0.3-04 | 自动构建/自动测试接入工作流 | ✅ | [quality_center.py](server/src/services/quality_center.py) · [api/quality.py](server/src/api/quality.py) |
 | V0.3-05 | TechnologyComponent 模型 | ✅ | [database.py](server/src/models/database.py) · [api/component.py](server/src/api/component.py) |
+
+---
+
+## V0.4 任务清单
+
+| 编号 | 任务 | 状态 | 产出 |
+|------|------|------|------|
+| V0.4-01 | 后端仪表盘接口 + 产物内容读取 | ✅ | [dashboard.py](server/src/api/dashboard.py) · [artifact.py](server/src/api/artifact.py) |
+| V0.4-02 | React 前端：项目列表 + 仪表盘 + 文档产物浏览 | ✅ | [client/src](client/src/App.tsx) · [UI 原型说明](docs/03-ui-design/dashboard-prototype.md) |
+| V0.4-03 | 实时事件（WebSocket / SSE） | ⬜ | — |
+| V0.4-04 | 暂停 / 恢复操作 | ⬜ | — |
+| V0.4-05 | 前端截图存档 | ✅ | [v04-dashboard.png](artifacts/screenshots/development/v04-dashboard.png) · [v04-artifact-viewer.png](artifacts/screenshots/development/v04-artifact-viewer.png) |
 
 ---
 

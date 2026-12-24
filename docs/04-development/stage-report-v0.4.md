@@ -1,0 +1,65 @@
+# 阶段报告 — V0.4（第一批：项目仪表盘 + 文档与产物浏览）
+
+- 日期：2026-12-24
+- 对应需求：FR-09（透明可视化；按需求规格 V0.4 第一优先级为文档与产物浏览）
+
+## 执行内容
+
+### 后端支撑接口
+
+1. `api/dashboard.py`：`GET /projects/{id}/status`
+   - 聚合返回：项目信息、任务统计（total/pending/running/completed/failed）、
+     AgentRun 统计、产物列表、最近 20 条事件
+2. `api/artifact.py`：`GET /artifacts/{id}/content`
+   - 解析产物文件路径（绝对路径 / 相对项目工作区 / 相对当前目录），读取文本内容（上限 200KB）
+   - 文件不存在返回 `exists: false`
+3. 测试：`tests/test_v04_dashboard.py`（5 用例）
+
+### 前端（client/）
+
+- Vite 5 + React 18 + TypeScript，`/api` 开发代理到 `127.0.0.1:8000`
+- `src/App.tsx`：hash 路由（`#/` 项目列表、`#/projects/{id}` 仪表盘）
+- `src/pages/ProjectList.tsx`：项目表格 + 新建项目表单
+- `src/pages/ProjectDashboard.tsx`：阶段 stepper、统计卡片、文档产物表、最近事件
+- `src/components/ArtifactViewer.tsx`：产物内容查看器（react-markdown 渲染 .md）
+- `src/components/EventTimeline.tsx`：事件时间线
+- 构建验证：`npm run build`（tsc --noEmit + vite build）通过
+
+### 截图存档（AGENTS.md 规则 5）
+
+- `artifacts/screenshots/development/v04-project-list.png`
+- `artifacts/screenshots/development/v04-dashboard.png`
+- `artifacts/screenshots/development/v04-artifact-viewer.png`
+- 截图脚本：`automation/scripts/screenshot_v04.py`（Playwright Chromium）
+
+### 联调验证
+
+- 后端 uvicorn (127.0.0.1:8000) + Vite dev server (127.0.0.1:3000)
+- `GET http://127.0.0.1:3000/` → 200；经代理 `GET /api/v1/health` → `{"status":"healthy"}`；经代理 `GET /api/v1/projects` 正常返回
+- 通过 Playwright 打开页面 → 项目列表 / 仪表盘 / 产物查看器三页截图成功，Markdown 正常渲染
+
+## 遇到的问题与修改记录
+
+1. 8000 端口上残留了早期启动的旧后端进程（旧代码无 workspace 初始化），导致 `project_path` 为 null；
+   杀掉旧进程并重启后正常。
+2. 截图脚本里 `httpx` 默认读取环境代理，访问 127.0.0.1 得到 502；改为 `trust_env=False` 后正常。
+3. Playwright 浏览器缓存为空，执行 `playwright install chromium` 安装后截图成功。
+
+## 测试结果
+
+```
+122 passed, 2 warnings in 47.21s
+```
+
+## 产生的文件
+
+- 后端：`server/src/api/dashboard.py`、`server/tests/test_v04_dashboard.py`，修改 `api/artifact.py`、`api/__init__.py`
+- 前端：`client/package.json`、`tsconfig.json`、`vite.config.ts`、`index.html`、`src/*`
+- 脚本：`automation/scripts/screenshot_v04.py`
+- 截图：`artifacts/screenshots/development/v04-*.png`
+- 文档：`docs/03-ui-design/dashboard-prototype.md`、本报告
+
+## 验收状态
+
+V0.4-01（后端仪表盘接口）✅、V0.4-02（React 前端仪表盘与产物浏览）✅、V0.4-05（截图存档）✅。
+V0.4-03（实时事件 WebSocket/SSE）、V0.4-04（暂停/恢复）待下一批。
