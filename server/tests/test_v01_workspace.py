@@ -114,10 +114,13 @@ class TestMockExecutor:
     def test_get_executor_mock(self):
         assert isinstance(get_executor("mock"), MockExecutor)
 
-    def test_get_executor_cli_not_implemented(self):
-        """Codex CLI 执行器待 TBD-04 核实，不得静默返回假实现"""
+    def test_get_executor_cli_returns_codex_cli(self):
+        """CodexCLIExecutor 已按官方 CLI 非交互接口封装；sdk 仍抛 NotImplementedError"""
+        from executors import CodexCLIExecutor
+
+        assert isinstance(get_executor("cli"), CodexCLIExecutor)
         with pytest.raises(NotImplementedError) as exc:
-            get_executor("cli")
+            get_executor("sdk")
         assert "TBD-04" in str(exc.value)
 
     def test_get_executor_unknown(self):

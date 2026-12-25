@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import {
   acceptTask,
   advanceProject,
@@ -70,6 +70,8 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const [status, setStatus] = useState<ProjectStatus | null>(null);
   const [error, setError] = useState('');
   const [liveEvents, setLiveEvents] = useState<EventItem[]>([]);
+  const [liveState, setLiveState] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
+  const lastEventIdRef = useRef(0);
   const [stageCheck, setStageCheck] = useState<StageCheck | null>(null);
   const [metrics, setMetrics] = useState<ProjectMetrics | null>(null);
   const [actionMsg, setActionMsg] = useState('');
@@ -108,7 +110,11 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
 
   const load = () => {
     fetchProjectStatus(projectId)
-      .then(setStatus)
+      .then((res) => {
+        setStatus(res);
+        const maxId = res.recent_events.reduce((m, e) => Math.max(m, e.id), 0);
+        if (maxId > lastEventIdRef.current) lastEventIdRef.current = maxId;
+      })
       .catch((e) => setError(String(e)));
     fetchStageCheck(projectId)
       .then(setStageCheck)
@@ -122,6 +128,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     setStatus(null);
     setError('');
     setLiveEvents([]);
+    lastEventIdRef.current = 0;
     setSelectedArtifact(null);
     setSelectedTask(null);
     setSelectedRun(null);
@@ -132,12 +139,12 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     load();
   }, [projectId]);
 
-  const onDrive = async () => {
+  const onDrive = async (useMock: boolean) => {
     setDriving(true);
     setError('');
     setActionMsg('');
     try {
-      const res = await driveProject(projectId, true);
+      const res = await driveProject(projectId, useMock);
       if (res.awaiting_review) {
         setActionMsg(`当前处于「${stageLabel(res.status)}」，等待人工验收通过或打回`);
       } else if (res.advanced) {
@@ -178,6 +185,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   };
 
   const onAdvance = async (target?: string) => {
+    setError('');
     try {
       await advanceProject(projectId, target);
       load();
@@ -188,6 +196,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   };
 
   const onReview = async (approved: boolean) => {
+    setError('');
     try {
       await reviewProject(projectId, approved);
       load();
@@ -198,6 +207,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
 
   const onSubmitReq = async () => {
     if (!reqText.trim()) return;
+    setError('');
     try {
       await submitRequirementText(projectId, reqText.trim());
       setReqText('');
@@ -211,6 +221,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const onReqFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setError('');
     try {
       await uploadRequirementFile(projectId, file);
       setReqMsg(`需求文档已上传：${file.name}`);
@@ -222,14 +233,19 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     }
   };
 
-  // 实时事件（SSE）：连接后只接收比当前最新事件更新的增量
+  // 实时事件（SSE）：仅在切换项目时建立连接，避免每次刷新页面状态都断开重连
   useEffect(() => {
-    if (!status) return;
-    const maxId = status.recent_events.reduce((m, e) => Math.max(m, e.id), 0);
-    const es = new EventSource(`/api/v1/stream/events?project_id=${projectId}&after_id=${maxId}`);
+    setLiveState('connecting');
+    const es = new EventSource(
+      `/api/v1/stream/events?project_id=${projectId}&after_id=${lastEventIdRef.current}`,
+    );
+    es.onopen = () => setLiveState('connected');
+    es.onerror = () => setLiveState('disconnected');
     es.onmessage = (ev) => {
       try {
         const item = JSON.parse(ev.data) as EventItem;
+        if (item.id > lastEventIdRef.current) lastEventIdRef.current = item.id;
+        setLiveState('connected');
         setLiveEvents((prev) =>
           prev.some((x) => x.id === item.id) ? prev : [item, ...prev].slice(0, 50),
         );
@@ -238,9 +254,10 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
       }
     };
     return () => es.close();
-  }, [projectId, status]);
+  }, [projectId]);
 
   const runTaskAction = async (action: (id: number) => Promise<unknown>, id: number) => {
+    setError('');
     try {
       await action(id);
       load();
@@ -253,6 +270,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const onRejectTask = async (task: TaskItem) => {
     const reason = window.prompt('打回原因（将作为下次执行的提示）', '');
     if (reason === null) return;
+    setError('');
     try {
       await rejectTask(task.id, reason);
       setSelectedTask(null);
@@ -265,6 +283,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const onCreateTask = async (e: FormEvent) => {
     e.preventDefault();
     if (!taskName.trim()) return;
+    setError('');
     try {
       const files_scope = taskScope
         .split(',')
@@ -296,6 +315,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const onCreateArtifact = async (e: FormEvent) => {
     e.preventDefault();
     if (!docName.trim() || !docPath.trim()) return;
+    setError('');
     try {
       await createArtifact(projectId, {
         document_type: docType,
@@ -356,7 +376,12 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
         <span className={`badge tone-${statusTone(project.status)}`}>
           {STATUS_LABELS[project.status] ?? project.status}
         </span>
-        <span className="live-dot" title="实时事件已连接">实时</span>
+        <span
+          className={`live-dot${liveState === 'connected' ? '' : liveState === 'connecting' ? ' is-connecting' : ' is-off'}`}
+          title={liveState === 'connected' ? '实时事件已连接' : liveState === 'connecting' ? '正在连接实时事件' : '实时事件已断开，正在重连'}
+        >
+          {liveState === 'connected' ? '实时' : liveState === 'connecting' ? '连接中' : '已断开'}
+        </span>
       </div>
       <div className="dashboard-sub">
         <span>项目 ID {project.id}</span>
@@ -372,13 +397,22 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
           <h3>阶段进度</h3>
           <div className="stage-actions">
             {project.status !== 'completed' && project.status !== 'cancelled' && (
-              <button
-                className="btn btn-primary btn-sm"
-                disabled={driving}
-                onClick={onDrive}
-              >
-                {driving ? '执行中…' : '自动执行当前阶段（Mock 闭环）'}
-              </button>
+              <>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={driving}
+                  onClick={() => onDrive(false)}
+                >
+                  {driving ? '执行中…' : '用当前执行器执行一步'}
+                </button>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  disabled={driving}
+                  onClick={() => onDrive(true)}
+                >
+                  Mock 闭环演练
+                </button>
+              </>
             )}
             {tasks.failed > 0 && (
               <button className="btn btn-secondary btn-sm" onClick={onRecover}>
@@ -456,7 +490,14 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
       <section className="kpi-grid">
         <div className="kpi tone-accent">
           <div className="kpi-value">{tasks.total}</div>
-          <div className="kpi-label">任务总数</div>
+          <div className="kpi-label">
+            任务总数
+            {((tasks.review ?? 0) > 0 || (tasks.paused ?? 0) > 0) && (
+              <span>
+                （待验收 {tasks.review ?? 0} / 暂停 {tasks.paused ?? 0}）
+              </span>
+            )}
+          </div>
         </div>
         <div className="kpi tone-good">
           <div className="kpi-value">{tasks.completed}</div>

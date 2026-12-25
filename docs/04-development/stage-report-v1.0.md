@@ -39,8 +39,16 @@
 - 新增测试：
   - `server/tests/test_v10_driver_and_logs.py`（8 用例，含 `initializing → completed` 端到端 Mock 全闭环）
   - `server/tests/test_v10_recovery_delivery_metrics.py`（5 用例）
-- 后端全量测试：`190 passed, 2 warnings in 223.47s`（全部通过；2 个警告为既有 Pydantic v1 `class Config` 与 Starlette `TestClient` 弃用提示）。
-- 前端类型检查与构建：`npm run build` 通过（`tsc --noEmit && vite build`，1.73s）。
+- 后端全量测试：`207 passed, 1 warning in 132.28s`（全部通过；Pydantic v1 `class Config` 警告已消除，仅余 Starlette `TestClient` 的 `anyio.abc.BlockingPortal` 提示）。
+- 前端类型检查与构建：`npm run build` 通过（`tsc --noEmit && vite build`，1.61s）。
+
+- **追加（2026-12-25 Bug 全量修复 + CodexCLIExecutor）**：
+  - 安全加固（#1/#2/#10/#14）：产物路径遍历拦截（403）与重复 `router` 清理、图片 `?inline=true` 预览；`SubprocessQualityRunner` 禁用 `shell=True` 并拦截 Shell 操作符；Adapter `/detect` 与 `/verify` 限制 `workspaces/` 内；`cli_path` 白名单 + `runtime_settings.json` 0600 权限；`PATCH /projects/{id}` 禁止跳过状态机（409）；GitHub 敏感扫描增加私钥头与 `.env` 文件。
+  - 数据底座（#3/#9/#12）：默认 SQLite 路径固定为仓库 `server/data/app.db` 绝对路径；Pydantic v2 `SettingsConfigDict`；SQLite 开启 `PRAGMA foreign_keys=ON`、`WAL`、`busy_timeout=5000`；`DELETE /projects/{id}` 级联清理并移入 `.deleted/` 防“复活”；`sync_workspaces` 根目录缺失时不误删；新增 `POST /workspaces/sync`；`GET /projects/overview` 批量聚合消除 N+1。
+  - 并发与状态机（#4/#5/#6/#7/#8）：`files_scope` 目录包含重叠判定；`task.scope_violation` / `reject_task` 清理脏 worktree；并行 worktree 失败禁静默退回主目录；`WorktreeManager.merge` 冲突自动 `merge --abort` 且 `accept_task` 返回 409、自动完成失败不标 `completed`；活跃执行器注册表真取消 + `_finish_task` 防覆盖；跨项目 `depends_on` 拦截（422）；`QUOTA_HIT` 不消耗重试额度；SSE/WS 短会话释放连接池。
+  - 真实 Codex 接入（#11）：新建 `CodexCLIExecutor`（`codex exec --json` + JSONL 解析 + `QUOTA_HIT` 识别 + 超时/取消），`POST /settings/codex/test` 连通性测试；设置页支持切换 `cli`/`mock-demo`/`mock` 与测试连接/Ping。
+  - 前端修复（#5/#13）：图片产物直接 `<img>` 预览；操作自动清旧错误；SSE 仅依赖 `[projectId]` 并真实展示连接态；并列「用当前执行器执行一步」与「Mock 闭环演练」按钮。
+  - 测试与文档：更新 `test_v01_api.py` / `test_v01_workspace.py` / `test_v03_adapters.py`，新增 `test_bugfix_security_concurrency_codex.py`（17 用例）；清理 `conftest.py` 临时库；统一 `README.md`。
 
 ## 待后续处理（依赖外部条件或已延期项）
 
@@ -54,7 +62,7 @@
 | 条件 | 状态 | 说明 |
 |------|------|------|
 | 本阶段必需产物齐全 | ✅ | 日志脱敏、工作流驱动、断点恢复、交付包、指标评估、DAG 图与前端按钮全部落地 |
-| 测试已运行并有报告（无 UI 阶段标「不适用」） | ✅ | 后端 `190 passed, 2 warnings`，前端 `npm run build` 通过 |
+| 测试已运行并有报告（无 UI 阶段标「不适用」） | ✅ | 后端 `207 passed, 1 warning`，前端 `npm run build` 通过 |
 | 相关文档已同步更新 | ✅ | 已更新 `api-design.md`、`event-model.md`、`coverage-matrix.md`、`PROJECT_STATUS.md` |
 | 无未解决的阻塞问题 | ✅ | 第一版 Mock 闭环已完整跑通；外部依赖项均标注 TODO/TBD |
 

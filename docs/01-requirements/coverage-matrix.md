@@ -38,10 +38,10 @@
 
 | 条目 | 状态 | 实现 | 测试 |
 |------|------|------|------|
-| 通过程序化接口调用 Codex（codex exec / SDK） | ❌ | 仅 MockExecutor；CodexCLIExecutor 待 TBD-04 | — |
-| ChatGPT Plus 账号驱动 | ◐ | 设置页 + check_cli_status；执行器未接 | test_v04_codex_settings |
+| 通过程序化接口调用 Codex（codex exec / SDK） | ◐ | `CodexCLIExecutor` 已封装 `codex exec --json`；待安装 CLI 后本机实测（`sdk` 仍未实现）| test_bugfix_security_concurrency_codex |
+| ChatGPT Plus 账号驱动 | ◐ | 设置页 + `check_cli_status` + `POST /settings/codex/test`；待本机安装 CLI 登录实测 | test_v04_codex_settings、test_bugfix_security_concurrency_codex |
 | 额度触达 QUOTA_HIT 等待 | ✅ | scheduler | test_v02_scheduler |
-| AC-03-3 未登录明确提示 | ◐ | 设置页显示；执行器未接 | test_v04_codex_settings |
+| AC-03-3 未登录明确提示 | ✅ | `CodexCLIExecutor` 与设置页均明确提示安装/登录命令 | test_v04_codex_settings、test_bugfix_security_concurrency_codex |
 | AgentExecutor 抽象 | ✅ | core/interfaces.py、executors/ | test_v01_workspace |
 | Agent 角色 / Skills 形式复用 | ✅ | `assets/skills/` 7 个 SKILL.md + `services/workflow_driver.py`（工作流自动驱动，Mock 闭环已跑通）| test_v05_skills_prompt、test_v10_driver_and_logs |
 | 提示词由平台组装（Skill + 任务信息 + AGENTS.md + 已有产物 + 打回原因）| ✅ | services/prompt_builder.py → 调度器传入 ExecutionContext.prompt | test_v05_skills_prompt |
@@ -149,7 +149,7 @@
 | 本地单用户 | ✅ | — |
 | 模块清晰接口 | ◐ | 部分模块直接操作 db |
 | SQLite 结构化存储 | ✅ | — |
-| 安全：权限边界与审批 | ❌ | 未实现 |
+| 安全：权限边界与审批 | ✅ | 产物路径遍历拦截、Adapter 工作区限制、QualityRunner 禁 shell=True、cli_path 白名单、PATCH 禁跳状态机、敏感信息扫描增强 |
 | 公司资料不外泄 | ◐ | 敏感扫描、私有仓库默认；无公司资产接入 |
 
 ## 汇总（2026-12-24）

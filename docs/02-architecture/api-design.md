@@ -39,7 +39,7 @@
 | GET | `/projects` | 列出所有项目 | AC-01-1 |
 | POST | `/projects` | 创建项目 | AC-01-2 |
 | GET | `/projects/{id}` | 获取单个项目 | — |
-| PATCH | `/projects/{id}` | 更新项目（状态/优先级等）| — |
+| PATCH | `/projects/{id}` | 更新项目（名称/描述/优先级等；禁止直接改 `status` 绕过门禁，需走 `/advance`/`/review`/`/cancel`）| — |
 | DELETE | `/projects/{id}` | 删除项目 | — |
 
 **POST /projects 请求体**
@@ -155,13 +155,15 @@
 | GET | `/projects/overview` | 项目总览（首页卡片用，分页 `?page=1&page_size=4`；返回 `{total,page,page_size,total_pages,items}`）✅ 已实现 |
 | GET | `/projects/{id}/status` | 项目仪表盘数据（项目信息 + 统计 + 产物 + 最近事件）✅ 已实现 |
 | GET | `/artifacts/{id}/content` | 获取产物文件内容（Markdown 渲染用）✅ 已实现 |
-| GET | `/artifacts/{id}/download` | 下载产物源文件（attachment，前端「下载源文件」按钮）✅ 已实现 |
+| GET | `/artifacts/{id}/download` | 下载产物源文件（`?inline=true` 按真实 MIME 内联返回，供图片预览；强制校验位于工作区内）✅ 已实现 |
 | WS | `/ws/events` | WebSocket 事件流（`?project_id=&after_id=`）✅ 已实现 |
 | GET | `/stream/events` | SSE 事件流（`?project_id=&after_id=&once=`）✅ 已实现 |
 | GET | `/workspaces/unregistered` | 列出 workspaces/ 下未登记为项目的文件夹（诊断用）✅ 已实现 |
 | POST | `/workspaces/import` | 手动把文件夹导入为项目（自动同步已覆盖常规场景）✅ 已实现 |
-| GET | `/settings/codex` | 获取 Codex 账号/执行器配置 + CLI 登录状态（不含 api_key 原文）✅ 已实现 |
-| PATCH | `/settings/codex` | 更新认证方式 / CLI 路径 / 并发上限 / API Key（可选后备）✅ 已实现 |
+| POST | `/workspaces/sync` | 显式触发 `workspaces/` 与数据库的双向同步 ✅ 已实现 |
+| GET | `/settings/codex` | 获取 Codex 账号/执行器配置 + CLI 登录状态/版本（不含 api_key 原文）✅ 已实现 |
+| PATCH | `/settings/codex` | 更新认证方式 / 执行器（`cli`/`mock-demo`/`mock`）/ CLI 路径（白名单）/ 并发上限 / API Key ✅ 已实现 |
+| POST | `/settings/codex/test` | 测试 Codex CLI 登录状态（`?run_ping=true` 发送只读测试指令）✅ 已实现 |
 
 ### V0.5 / V1.0 — 闭环驱动、恢复、交付与指标
 

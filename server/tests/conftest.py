@@ -2,6 +2,7 @@
 pytest 公共 fixture：测试数据库隔离（GAP-04）与工作区临时目录
 """
 
+import atexit
 import os
 import sys
 
@@ -26,8 +27,22 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from main import app
-from core.database import get_db
+from core.database import configure_sqlite_engine, engine as app_engine, get_db
 from models.database import Base
+
+
+def _cleanup_test_db() -> None:
+    app_engine.dispose()
+    for suffix in ("", "-wal", "-shm"):
+        p = _TEST_DB + suffix
+        if os.path.exists(p):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
+
+atexit.register(_cleanup_test_db)
 
 
 @pytest.fixture()
@@ -38,6 +53,7 @@ def engine():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    configure_sqlite_engine(eng)
     Base.metadata.create_all(bind=eng)
     yield eng
     eng.dispose()

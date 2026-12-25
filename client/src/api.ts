@@ -1,6 +1,7 @@
 import type {
   ArtifactContent,
   CodexSettings,
+  CodexTestResult,
   DriveStepResult,
   OverviewPage,
   Project,
@@ -183,6 +184,7 @@ export function updateCodexSettings(
   payload: Partial<{
     auth_mode: string;
     cli_path: string;
+    executor: string;
     max_concurrency: number;
     api_key: string;
   }>,
@@ -191,5 +193,11 @@ export function updateCodexSettings(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+  });
+}
+
+export function testCodexConnection(runPing = false): Promise<CodexTestResult> {
+  return request<CodexTestResult>(`${BASE}/settings/codex/test?run_ping=${runPing}`, {
+    method: 'POST',
   });
 }

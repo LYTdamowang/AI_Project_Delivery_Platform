@@ -78,44 +78,113 @@ def _git_changed_files(path: Path) -> list[str]:
     return files
 
 
+# 活跃运行中的 AgentRun 注册表：run_id -> AgentExecutor（用于取消正在执行的任务）
+_ACTIVE_RUNS: dict[int, AgentExecutor] = {}
+
+
+async def cancel_active_run(run_id: int) -> bool:
+    """若指定 AgentRun 正在运行，通知其执行器中断。"""
+    executor = _ACTIVE_RUNS.get(run_id)
+    if executor is None:
+        return False
+    try:
+        return bool(await executor.cancel(run_id))
+    except Exception:  # noqa: BLE001 — 取消异常不阻断状态更新
+        return False
+
+
+async def cancel_task_active_runs(db: Session, task_id: int) -> int:
+    """中断指定任务关联的所有正在运行的 AgentRun，返回中断数量。"""
+    runs = (
+        db.query(AgentRun)
+        .filter(AgentRun.task_id == task_id, AgentRun.status == "running")
+        .all()
+    )
+    cancelled = 0
+    for r in runs:
+        if await cancel_active_run(r.id):
+            cancelled += 1
+    return cancelled
+
+
+def _normalize_scope_path(path: str) -> str:
+    """归一化 files_scope 路径：统一斜杠、去首部 ./ 与尾 /。"""
+    p = path.strip().replace("\\", "/")
+    while p.startswith("./"):
+        p = p[2:]
+    return p.strip("/")
+
+
+def _scopes_overlap(scope_a: list[str], scope_b: list[str]) -> bool:
+    """判断两组 files_scope 是否存在重叠或父子目录包含关系（任一为空视为冲突）。"""
+    norm_a = [_normalize_scope_path(s) for s in scope_a if s and s.strip()]
+    norm_b = [_normalize_scope_path(s) for s in scope_b if s and s.strip()]
+    if not norm_a or not norm_b:
+        return True
+    for a in norm_a:
+        for b in norm_b:
+            if not a or not b:
+                return True
+            if a == b or a.startswith(b + "/") or b.startswith(a + "/"):
+                return True
+    return False
+
+
 def _out_of_scope(changed: list[str], files_scope: list[str]) -> list[str]:
     """返回超出 files_scope 声明范围的改动文件列表（files_scope 为空表示不限制）"""
-    scopes = [s.rstrip("/") for s in files_scope if s and s.strip()]
+    scopes = [_normalize_scope_path(s) for s in files_scope if s and s.strip()]
     if not scopes:
         return []
-    return [f for f in changed if not any(f == s or f.startswith(s + "/") for s in scopes)]
+    out: list[str] = []
+    for raw in changed:
+        f = _normalize_scope_path(raw)
+        if not any(f == s or f.startswith(s + "/") for s in scopes):
+            out.append(raw)
+    return out
 
 
-def finalize_task_worktree(db: Session, project: Project, task: Task) -> None:
-    """提交 worktree 改动并合并回主工作区（任务完成/验收通过时调用；best-effort，冲突写事件）"""
-    if not project.project_path:
+def _cleanup_task_worktree(project: Project | None, task_id: int) -> None:
+    """尽力清理任务的旧 Worktree 与分支（打回重做 / 越界失败 / 取消时使用）。"""
+    if project is None or not project.project_path:
         return
+    try:
+        WorktreeManager(project.project_path).remove(task_id, delete_branch=True)
+    except WorktreeError:
+        pass
+
+
+def finalize_task_worktree(db: Session, project: Project, task: Task) -> bool:
+    """提交 worktree 改动并合并回主工作区；成功或无 worktree 返回 True，冲突返回 False。"""
+    if not project.project_path:
+        return True
     manager = WorktreeManager(project.project_path)
     wt = manager.worktree_path(task.id)
     if not wt.exists():
-        return
+        return True
     try:
         commit_all(wt, f"task-{task.id}: {task.name}")
         manager.merge(task.id)
         manager.remove(task.id, delete_branch=True)
+        return True
     except (PRFlowError, WorktreeError) as exc:
         db.add(Event(
             project_id=project.id,
             task_id=task.id,
             event_type="task.merge_conflict",
-            severity="warning",
-            message=f"任务改动合并失败: {exc}",
-            details={"error": str(exc)},
+            severity="error",
+            message=redact_text(f"任务改动合并失败: {exc}"),
+            details=redact_data({"error": str(exc)}),
             context={},
         ))
         db.commit()
+        return False
 
 
 def _select_parallel_batch(ready: list[Task], capacity: int) -> list[Task]:
     """从就绪任务中选出可并行执行的一批（V0.5 并行策略）。
 
-    默认串行：只有两个任务都声明了非空 files_scope 且范围不相交，才允许同批并行；
-    未声明 files_scope 的任务视为「可能冲突」——只能单独执行。
+    默认串行：只有两个任务都声明了非空 files_scope 且无重叠/父子目录包含关系，
+    才允许同批并行；未声明 files_scope 的任务视为「可能冲突」——只能单独执行。
     """
     if not ready or capacity <= 0:
         return []
@@ -124,19 +193,12 @@ def _select_parallel_batch(ready: list[Task], capacity: int) -> list[Task]:
     for task in ready:
         if len(batch) >= capacity:
             break
-        scope = set(task.files_scope or [])
+        scope = list(task.files_scope or [])
         if not scope:
-            # 未声明范围：只能单独执行
             if not batch:
                 return [task]
             continue
-        compatible = True
-        for other in batch:
-            other_scope = set(other.files_scope or [])
-            if not other_scope or (scope & other_scope):
-                compatible = False
-                break
-        if compatible:
+        if all(not _scopes_overlap(scope, list(other.files_scope or [])) for other in batch):
             batch.append(task)
     return batch
 
@@ -196,13 +258,20 @@ class Scheduler:
             return []
 
         # 1) 顺序准备（共用 db session，不能并发写）：置 running、建 AgentRun、写事件
+        is_parallel = len(batch) > 1
         prepared: list[tuple[Task, AgentRun, str, str]] = []
         for task in batch:
-            run, agent_type, workspace_path = self._prepare_task(project, task)
-            prepared.append((task, run, agent_type, workspace_path))
+            try:
+                run, agent_type, workspace_path = self._prepare_task(project, task, is_parallel=is_parallel)
+                prepared.append((task, run, agent_type, workspace_path))
+            except WorktreeError:
+                continue
+        if not prepared:
+            self.db.commit()
+            return []
         self.db.commit()
 
-        # 2) 真正并发执行：同批任务的 executor.execute 同时跑
+        # 2) 真正并发执行：登记活跃执行器支持实时取消
         contexts = [
             ExecutionContext(
                 run_id=run.id,
@@ -218,10 +287,16 @@ class Scheduler:
             )
             for task, run, agent_type, workspace_path in prepared
         ]
-        raw_results = await asyncio.gather(
-            *(self.executor.execute(ctx) for ctx in contexts),
-            return_exceptions=True,
-        )
+        for _, run, _, _ in prepared:
+            _ACTIVE_RUNS[run.id] = self.executor
+        try:
+            raw_results = await asyncio.gather(
+                *(self.executor.execute(ctx) for ctx in contexts),
+                return_exceptions=True,
+            )
+        finally:
+            for _, run, _, _ in prepared:
+                _ACTIVE_RUNS.pop(run.id, None)
 
         # 3) 顺序收尾：更新状态、写事件、commit
         for (task, run, agent_type, _), result in zip(prepared, raw_results):
@@ -235,23 +310,39 @@ class Scheduler:
 
         return [task.id for task, _, _, _ in prepared]
 
-    def _prepare_task(self, project: Project, task: Task) -> tuple[AgentRun, str, str]:
+    def _prepare_task(
+        self,
+        project: Project,
+        task: Task,
+        is_parallel: bool = False,
+    ) -> tuple[AgentRun, str, str]:
         """把任务置为 running、创建 AgentRun、写开始事件；返回 (run, agent_type, workspace_path)
 
-        workspace_path：项目工作区是 git 仓库时为该任务创建独立 Git Worktree（隔离写入），
-        否则退回项目工作区目录。不 commit，由调用方统一提交。
+        workspace_path：项目工作区是 git 仓库时为该任务创建独立 Git Worktree（隔离写入）。
+        并行批次下若 Worktree 创建失败，拒绝静默退回主工作区并抛 WorktreeError。
         """
         now = datetime.now(UTC)
-        task.status = "running"
-        task.started_at = now
-
         workspace_path = project.project_path or ""
         if workspace_path and (Path(workspace_path) / ".git").exists():
             try:
                 wt = WorktreeManager(workspace_path).create(task.id, branch=f"task-{task.id}")
                 workspace_path = str(wt)
-            except WorktreeError:
-                pass  # 创建 worktree 失败时退回项目工作区
+            except WorktreeError as exc:
+                if is_parallel:
+                    task.status = "failed"
+                    task.reject_reason = f"并行任务创建 Worktree 失败: {exc}"
+                    self._emit(
+                        project.id,
+                        "task.worktree_failed",
+                        task.reject_reason,
+                        severity="error",
+                        task_id=task.id,
+                    )
+                    raise
+                # 串行单任务允许退回项目工作区
+
+        task.status = "running"
+        task.started_at = now
 
         prior_runs = self.db.query(AgentRun).filter(AgentRun.task_id == task.id).count()
         agent_type = TASK_TYPE_AGENT_MAP.get(task.task_type or "", "dev_agent")
@@ -299,8 +390,28 @@ class Scheduler:
         agent_type: str,
         result: ExecutionResult,
     ) -> None:
-        """根据执行结果更新任务/AgentRun 状态并写事件（含重试/熔断/待验收）"""
+        """根据执行结果更新任务/AgentRun 状态并写事件（含防覆盖检查/重试/熔断/待验收）"""
         finished = datetime.now(UTC)
+
+        # 刷新 DB 最新状态：防止用户在执行期间暂停/取消被覆盖回 completed
+        self.db.refresh(task)
+        self.db.refresh(run)
+        if task.status in ("paused", "cancelled") or run.status == "cancelled":
+            if run.status == "running":
+                run.status = "cancelled"
+                run.completed_at = finished
+            if task.status == "cancelled":
+                _cleanup_task_worktree(project, task.id)
+            append_run_log(
+                project.project_path,
+                run.id,
+                "warning",
+                "agent.cancelled",
+                f"任务已被外部{task.status}，跳过状态覆盖",
+                {"task_status": task.status, "run_status": run.status},
+            )
+            self.db.commit()
+            return
 
         # 双层日志通道：原始事件与输出落盘到 runs/<run_id>.jsonl（统一脱敏）
         for raw in result.raw_events or []:
@@ -353,6 +464,8 @@ class Scheduler:
                             agent_run_id=run.id,
                             details={"out_of_scope": out},
                         )
+                        # 清理越界脏 worktree，防止下次重跑复用脏环境
+                        _cleanup_task_worktree(project, task.id)
                         self.db.commit()
                         return
 
@@ -378,16 +491,21 @@ class Scheduler:
                     agent_run_id=run.id,
                 )
             else:
-                task.status = "completed"
-                task.completed_at = finished
-                finalize_task_worktree(self.db, project, task)
-                self._emit(
-                    project.id,
-                    "task.completed",
-                    f"任务完成: {task.name}",
-                    task_id=task.id,
-                    agent_run_id=run.id,
-                )
+                merged_ok = finalize_task_worktree(self.db, project, task)
+                if merged_ok:
+                    task.status = "completed"
+                    task.completed_at = finished
+                    self._emit(
+                        project.id,
+                        "task.completed",
+                        f"任务完成: {task.name}",
+                        task_id=task.id,
+                        agent_run_id=run.id,
+                    )
+                else:
+                    task.status = "failed"
+                    task.completed_at = None
+                    task.reject_reason = "任务改动合并存在冲突，已自动回滚"
 
         elif result.status == ExecutionStatus.QUOTA_HIT:
             # Plus 额度触达：等待恢复，不计失败、不消耗重试次数
@@ -417,7 +535,14 @@ class Scheduler:
                 agent_run_id=run.id,
             )
 
-            attempts = self.db.query(AgentRun).filter(AgentRun.task_id == task.id).count()
+            # 先 flush 当前 run 的 failed/timeout 状态，确保统计包含本次失败
+            self.db.flush()
+            # 仅统计真实失败与超时次数：QUOTA_HIT(waiting) 与历史完成记录不消耗重试额度
+            attempts = (
+                self.db.query(AgentRun)
+                .filter(AgentRun.task_id == task.id, AgentRun.status.in_(("failed", "timeout")))
+                .count()
+            )
             if attempts < settings.max_retry_count:
                 task.status = "pending"
                 task.started_at = None

@@ -1,14 +1,17 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { fetchCodexSettings, updateCodexSettings } from '../api';
-import type { CodexSettings } from '../types';
+import { fetchCodexSettings, testCodexConnection, updateCodexSettings } from '../api';
+import type { CodexSettings, CodexTestResult } from '../types';
 import { executorLabel } from '../utils';
 
 export default function SettingsPage() {
   const [data, setData] = useState<CodexSettings | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<CodexTestResult | null>(null);
 
   const [authMode, setAuthMode] = useState('chatgpt');
+  const [executor, setExecutor] = useState('cli');
   const [cliPath, setCliPath] = useState('codex');
   const [maxConcurrency, setMaxConcurrency] = useState(1);
   const [apiKey, setApiKey] = useState('');
@@ -16,11 +19,13 @@ export default function SettingsPage() {
   const apply = (d: CodexSettings) => {
     setData(d);
     setAuthMode(d.auth_mode);
+    setExecutor(d.executor);
     setCliPath(d.cli_path);
     setMaxConcurrency(d.max_concurrency);
   };
 
   const load = () => {
+    setError('');
     fetchCodexSettings()
       .then(apply)
       .catch((e) => setError(String(e)));
@@ -37,6 +42,7 @@ export default function SettingsPage() {
     try {
       const payload: Record<string, unknown> = {
         auth_mode: authMode,
+        executor,
         cli_path: cliPath,
         max_concurrency: maxConcurrency,
       };
@@ -62,6 +68,21 @@ export default function SettingsPage() {
     }
   };
 
+  const onTest = async (runPing: boolean) => {
+    setTesting(true);
+    setError('');
+    setTestResult(null);
+    try {
+      const res = await testCodexConnection(runPing);
+      setTestResult(res);
+      load();
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setTesting(false);
+    }
+  };
+
   if (error && !data) return <div className="error">{error}</div>;
   if (!data) return <p>加载中…</p>;
 
@@ -71,9 +92,9 @@ export default function SettingsPage() {
     <div>
       <h2>Codex 设置</h2>
       <p className="muted">
-        V0.x 优先使用 ChatGPT Plus 账号驱动 Codex：在本机终端执行 <code>codex login</code>{' '}
-        登录后，平台复用该登录态，不需要 API Key。API Key 方式作为可选后备保留。
-        平台不读取、不复制 Codex 的登录凭据文件。
+        默认使用 ChatGPT 账号登录态驱动 Codex CLI（支持免费版 / Plus 账号）：在本机终端运行{' '}
+        <code>npm install -g @openai/codex</code> 与 <code>codex login</code> 登录后，
+        平台直接复用该登录态，无需 API Key。平台不读取、不复制 Codex 的登录凭据文件。
       </p>
 
       <section className="panel">
@@ -82,7 +103,7 @@ export default function SettingsPage() {
           <div className="status-item">
             <div className="status-label">Codex CLI</div>
             <div className={status.installed ? 'status-ok' : 'status-bad'}>
-              {status.installed ? '已安装' : '未检测到'}
+              {status.installed ? `已安装${status.version ? `（${status.version}）` : ''}` : '未检测到'}
             </div>
           </div>
           <div className="status-item">
@@ -93,7 +114,7 @@ export default function SettingsPage() {
           </div>
           <div className="status-item">
             <div className="status-label">认证方式</div>
-            <div>{data.auth_mode === 'chatgpt' ? 'ChatGPT Plus 账号' : 'API Key'}</div>
+            <div>{data.auth_mode === 'chatgpt' ? 'ChatGPT 账号' : 'API Key'}</div>
           </div>
           <div className="status-item">
             <div className="status-label">执行器</div>
@@ -105,7 +126,32 @@ export default function SettingsPage() {
           </div>
         </div>
         <p className="muted status-message">{status.message}</p>
-        <button className="btn btn-secondary" onClick={load}>重新检测</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn btn-secondary" onClick={load}>重新检测</button>
+          <button
+            className="btn btn-secondary"
+            disabled={testing}
+            onClick={() => onTest(false)}
+          >
+            {testing ? '检测中…' : '测试连接（检查登录）'}
+          </button>
+          <button
+            className="btn btn-primary"
+            disabled={testing}
+            onClick={() => onTest(true)}
+          >
+            {testing ? '执行中…' : '发一条只读测试指令（Ping）'}
+          </button>
+        </div>
+        {testResult && (
+          <div className={testResult.ok ? 'success' : 'error'} style={{ marginTop: 12 }}>
+            <div><strong>{testResult.ok ? '✅ 连通成功' : '❌ 连通失败'}</strong>：{testResult.detail}</div>
+            {testResult.reply && <div className="mono" style={{ marginTop: 4 }}>回复：{testResult.reply}</div>}
+            {testResult.error && !testResult.ok && (
+              <div className="mono" style={{ marginTop: 4 }}>错误：{testResult.error}</div>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="panel">
@@ -113,6 +159,15 @@ export default function SettingsPage() {
         {error && <div className="error">{error}</div>}
         {message && <div className="success">{message}</div>}
         <form onSubmit={onSubmit} className="settings-form">
+          <label className="field">
+            <span>执行器</span>
+            <select value={executor} onChange={(e) => setExecutor(e.target.value)}>
+              <option value="cli">Codex CLI（真实执行）</option>
+              <option value="mock-demo">Mock 闭环演练（生成规范文档）</option>
+              <option value="mock">Mock 测试替身（不写文件）</option>
+            </select>
+          </label>
+
           <label className="field">
             <span>认证方式</span>
             <div className="radio-row">
@@ -124,7 +179,7 @@ export default function SettingsPage() {
                   checked={authMode === 'chatgpt'}
                   onChange={() => setAuthMode('chatgpt')}
                 />
-                ChatGPT Plus 账号（推荐）
+                ChatGPT 账号（推荐，复用 `codex login`）
               </label>
               <label>
                 <input
@@ -140,7 +195,7 @@ export default function SettingsPage() {
           </label>
 
           <label className="field">
-            <span>Codex CLI 路径</span>
+            <span>Codex CLI 路径（仅允许 codex 可执行文件）</span>
             <input value={cliPath} onChange={(e) => setCliPath(e.target.value)} placeholder="codex" />
           </label>
 

@@ -4,8 +4,7 @@
 - WS  /ws/events?project_id=&after_id=0      WebSocket 推送新增事件
 - GET /stream/events?project_id=&after_id=0&once=false   SSE 事件流（前端 EventSource）
 
-事件写入仍走 events 表（V0.1 起的持久化）；本模块按 after_id 轮询数据库，
-把新增事件推送给前端。后续 EventBus 异步化后可改为事件驱动。
+每次轮询通过短生命周期 DB 会话在线程池读取增量事件，避免长连接占用数据库连接池或阻塞事件循环。
 """
 
 from __future__ import annotations
@@ -13,9 +12,8 @@ from __future__ import annotations
 import asyncio
 import json
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
 
 from core.database import get_db
 from models.database import Event
@@ -38,16 +36,28 @@ def _event_dict(e: Event) -> dict:
     }
 
 
-def _fetch_new_events(db: Session, project_id: int, after_id: int) -> list[dict]:
-    """读取 id > after_id 的新事件（升序）。expire_all 确保看到其他会话的提交。"""
-    db.expire_all()
-    rows = (
-        db.query(Event)
-        .filter(Event.project_id == project_id, Event.id > after_id)
-        .order_by(Event.id)
-        .all()
-    )
-    return [_event_dict(e) for e in rows]
+def _fetch_new_events_short(db_provider, project_id: int, after_id: int) -> list[dict]:
+    """短生命周期会话读取 id > after_id 的新事件（升序），用完立即释放连接。"""
+    gen = db_provider()
+    db = next(gen)
+    try:
+        rows = (
+            db.query(Event)
+            .filter(Event.project_id == project_id, Event.id > after_id)
+            .order_by(Event.id)
+            .all()
+        )
+        return [_event_dict(e) for e in rows]
+    finally:
+        try:
+            gen.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _get_db_provider(app):
+    """兼容测试中的 dependency_overrides[get_db]。"""
+    return app.dependency_overrides.get(get_db, get_db)
 
 
 @router.websocket("/ws/events")
@@ -55,13 +65,10 @@ async def ws_events(
     ws: WebSocket,
     project_id: int,
     after_id: int = 0,
-    db: Session = Depends(get_db),
 ):
-    """WebSocket 实时事件流：连接后推送 id > after_id 的事件，之后轮询新增。
-
-    同时监听客户端 disconnect，否则客户端断开后服务端循环不会退出。
-    """
+    """WebSocket 实时事件流：连接后推送 id > after_id 的事件，之后按短会话轮询新增。"""
     await ws.accept()
+    db_provider = _get_db_provider(ws.app)
 
     stop = asyncio.Event()
 
@@ -79,7 +86,8 @@ async def ws_events(
     last_id = after_id
     try:
         while not stop.is_set():
-            for payload in _fetch_new_events(db, project_id, last_id):
+            payloads = await asyncio.to_thread(_fetch_new_events_short, db_provider, project_id, last_id)
+            for payload in payloads:
                 last_id = payload["id"]
                 await ws.send_json(payload)
             try:
@@ -97,14 +105,17 @@ async def sse_events(
     project_id: int,
     after_id: int = 0,
     once: bool = False,
-    db: Session = Depends(get_db),
 ):
-    """SSE 事件流（EventSource）。once=true 时推送当前增量后结束（测试/一次性拉取用）"""
+    """SSE 事件流（EventSource）。once=true 时推送当前增量后结束（测试/一次性拉取用）。"""
+    # 在请求时解析依赖覆盖（避免把 Session 绑死到整个长连接生命周期）
+    from main import app as current_app
+
+    db_provider = _get_db_provider(current_app)
 
     async def generator():
         last_id = after_id
         while True:
-            payloads = _fetch_new_events(db, project_id, last_id)
+            payloads = await asyncio.to_thread(_fetch_new_events_short, db_provider, project_id, last_id)
             for p in payloads:
                 last_id = p["id"]
                 yield f"id: {p['id']}\ndata: {json.dumps(p, ensure_ascii=False)}\n\n"

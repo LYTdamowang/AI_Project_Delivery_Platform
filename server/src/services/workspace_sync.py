@@ -107,11 +107,15 @@ def sync_artifacts(db: Session, project: Project) -> int:
     return changed
 
 
-def _delete_project(db: Session, project: Project) -> None:
-    """删除项目及其关联数据（工作区目录已不存在时调用）"""
+def delete_project_records(db: Session, project: Project) -> None:
+    """级联删除项目及其全部关联数据（适配 SQLite 外键约束）。"""
     for model in (Event, AgentRun, DocumentArtifact, Task, TechnologyComponent):
         db.query(model).filter(model.project_id == project.id).delete(synchronize_session=False)
     db.delete(project)
+
+
+# 兼容旧内部引用
+_delete_project = delete_project_records
 
 
 def sync_workspaces(db: Session) -> list[Project]:
@@ -119,60 +123,66 @@ def sync_workspaces(db: Session) -> list[Project]:
     root = workspaces_root()
     created: list[Project] = []
 
-    # 1. 工作区目录已不存在的项目 → 移除
+    if not root.exists():
+        # 工作区根目录不存在（如未挂载）时不做删除，避免误清空历史数据
+        return created
+
+    # 1. 仅移除位于 workspaces/ 根目录内且目录已被删除的受管项目
     removed = False
     for project in db.query(Project).all():
         path = project.project_path
-        if path and not Path(path).is_dir():
-            _delete_project(db, project)
+        if not path:
+            continue
+        resolved = Path(path).resolve()
+        if resolved.is_relative_to(root) and not resolved.is_dir():
+            delete_project_records(db, project)
             removed = True
     if removed:
         db.flush()
 
-    if root.exists():
-        registered = {
-            Path(p).resolve() for (p,) in db.query(Project.project_path).all() if p
-        }
+    registered = {
+        Path(p).resolve() for (p,) in db.query(Project.project_path).all() if p
+    }
 
-        # 2. 新增：登记 workspaces/ 下未登记的可见目录
-        for folder in sorted(root.iterdir()):
-            if not folder.is_dir() or folder.name.startswith("."):
-                continue
-            resolved = folder.resolve()
-            if resolved in registered:
-                continue
+    # 2. 新增：登记 workspaces/ 下未登记的可见目录
+    for folder in sorted(root.iterdir()):
+        if not folder.is_dir() or folder.name.startswith("."):
+            continue
+        resolved = folder.resolve()
+        if resolved in registered:
+            continue
 
-            project = Project(
-                name=folder.name,
-                priority="normal",
-                status="initializing",
-                project_path=str(resolved),
-                extra_data={"auto_registered": True},
-            )
-            db.add(project)
-            db.flush()
-            db.add(Event(
-                project_id=project.id,
-                event_type="project.created",
-                severity="info",
-                message="自动登记工作区为项目",
-                details={"folder": folder.name},
-                context={},
-            ))
-            db.add(Event(
-                project_id=project.id,
-                event_type="workspace.imported",
-                severity="info",
-                message=f"自动导入工作区: {resolved}",
-                details={"path": str(resolved)},
-                context={},
-            ))
-            created.append(project)
+        project = Project(
+            name=folder.name,
+            priority="normal",
+            status="initializing",
+            project_path=str(resolved),
+            extra_data={"auto_registered": True},
+        )
+        db.add(project)
+        db.flush()
+        db.add(Event(
+            project_id=project.id,
+            event_type="project.created",
+            severity="info",
+            message="自动登记工作区为项目",
+            details={"folder": folder.name},
+            context={},
+        ))
+        db.add(Event(
+            project_id=project.id,
+            event_type="workspace.imported",
+            severity="info",
+            message=f"自动导入工作区: {resolved}",
+            details={"path": str(resolved)},
+            context={},
+        ))
+        created.append(project)
 
-        # 3. 所有项目：按工作区文件同步产物
-        for project in db.query(Project).all():
-            if project.project_path and Path(project.project_path).is_dir():
-                sync_artifacts(db, project)
+    # 3. 所有项目：按工作区文件同步产物
+    for project in db.query(Project).all():
+        if project.project_path and Path(project.project_path).is_dir():
+            sync_artifacts(db, project)
 
     if removed or created:
         db.commit()

@@ -204,6 +204,18 @@ export interface CodexSettings {
   status: {
     installed: boolean;
     authenticated: boolean;
+    version?: string;
     message: string;
   };
+}
+
+export interface CodexTestResult {
+  ok: boolean;
+  installed: boolean;
+  authenticated: boolean;
+  version: string;
+  executor: string;
+  reply: string;
+  error: string;
+  detail: string;
 }

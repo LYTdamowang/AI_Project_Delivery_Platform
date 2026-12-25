@@ -29,7 +29,9 @@ _SECRET_PATTERNS = [
     re.compile(r"sk-[A-Za-z0-9_-]{20,}"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"),
     re.compile(r"AKIA[0-9A-Z]{16}"),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 ]
+_SENSITIVE_FILENAMES = {".env", ".env.local", ".env.production"}
 _SCAN_SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 _SCAN_MAX_BYTES = 1_000_000
 
@@ -140,6 +142,9 @@ class GitHubProvider:
                 continue
             rel_parts = file.relative_to(root).parts
             if any(part in _SCAN_SKIP_DIRS for part in rel_parts):
+                continue
+            if file.name.lower() in _SENSITIVE_FILENAMES:
+                findings.append(str(file.relative_to(root)))
                 continue
             try:
                 if file.stat().st_size > _SCAN_MAX_BYTES:

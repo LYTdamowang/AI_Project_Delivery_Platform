@@ -1,7 +1,12 @@
 """
 文档产物记录 API（对应 FR-08）
+
+安全约束：产物路径必须位于对应项目工作区根目录内，禁止路径遍历或读取宿主机任意文件。
 """
 
+from __future__ import annotations
+
+import mimetypes
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,23 +20,33 @@ from schemas import DocumentArtifactResponse
 router = APIRouter()
 
 
-def _resolve_artifact_path(db: Session, artifact: DocumentArtifact) -> Path | None:
-    """解析产物文件路径：绝对路径 / 相对项目工作区 / 相对当前目录"""
-    project = db.get(Project, artifact.project_id)
-    raw = Path(artifact.file_path or "")
-    candidates: list[Path] = []
-    if raw.is_absolute():
-        candidates.append(raw)
-    else:
-        if project is not None and project.project_path:
-            candidates.append(Path(project.project_path) / raw)
-        candidates.append(raw)
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    return None
+def _validate_artifact_path(db: Session, project_id: int, file_path: str) -> tuple[Path, Path]:
+    """校验产物路径必须落在对应项目工作区内，返回 (project_root, resolved_candidate)。"""
+    project = db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="项目不存在")
+    if not project.project_path:
+        raise HTTPException(status_code=409, detail="项目工作区尚未初始化")
 
-router = APIRouter()
+    cleaned = (file_path or "").strip()
+    if not cleaned:
+        raise HTTPException(status_code=422, detail="产物文件路径不能为空")
+
+    root = Path(project.project_path).resolve()
+    raw = Path(cleaned)
+    candidate = raw.resolve() if raw.is_absolute() else (root / raw).resolve()
+
+    if not candidate.is_relative_to(root):
+        raise HTTPException(status_code=403, detail="产物路径超出项目工作区范围")
+    return root, candidate
+
+
+def _resolve_artifact_path(db: Session, artifact: DocumentArtifact) -> Path | None:
+    """安全解析产物文件路径（严格限制在所属项目工作区内）。"""
+    _, candidate = _validate_artifact_path(db, artifact.project_id, artifact.file_path or "")
+    if candidate.is_file():
+        return candidate
+    return None
 
 
 @router.get("", response_model=list[DocumentArtifactResponse])
@@ -57,6 +72,7 @@ def create_artifact(
     version: str = "1.0",
     db: Session = Depends(get_db),
 ):
+    _validate_artifact_path(db, project_id, file_path)
     artifact = DocumentArtifact(
         project_id=project_id,
         task_id=task_id,
@@ -111,8 +127,12 @@ def get_artifact_content(artifact_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/{artifact_id}/download")
-def download_artifact(artifact_id: int, db: Session = Depends(get_db)):
-    """下载产物源文件（前端「下载源文件」按钮用，V0.4）"""
+def download_artifact(
+    artifact_id: int,
+    inline: bool = False,
+    db: Session = Depends(get_db),
+):
+    """下载产物源文件；inline=true 时按真实 MIME 类型内联返回（供图片预览）。"""
     artifact = db.get(DocumentArtifact, artifact_id)
     if artifact is None:
         raise HTTPException(status_code=404, detail="产物记录不存在")
@@ -120,6 +140,13 @@ def download_artifact(artifact_id: int, db: Session = Depends(get_db)):
     resolved = _resolve_artifact_path(db, artifact)
     if resolved is None:
         raise HTTPException(status_code=404, detail="产物文件不存在")
+
+    if inline:
+        media_type, _ = mimetypes.guess_type(str(resolved))
+        return FileResponse(
+            path=str(resolved),
+            media_type=media_type or "application/octet-stream",
+        )
 
     suffix = resolved.suffix
     name = artifact.document_name or resolved.stem

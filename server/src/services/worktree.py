@@ -105,9 +105,11 @@ class WorktreeManager:
             cp = self._git("branch", "-D", self.branch_name(task_id))
             if cp.returncode != 0 and "not found" not in (cp.stderr or "").lower():
                 raise WorktreeError(f"删除分支失败: {cp.stderr.strip() or cp.stdout.strip()}")
+        # 清理失效的 worktree 管理引用
+        self._git("worktree", "prune")
 
     def merge(self, task_id: int, no_ff: bool = True) -> None:
-        """把任务分支合并回主工作区当前分支（默认 --no-ff，保留合并记录）。"""
+        """把任务分支合并回主工作区当前分支（默认 --no-ff）；冲突时自动 abort 保持主工作区干净。"""
         branch = self.branch_name(task_id)
         identity = ["-c", "user.name=AI Project Delivery Platform", "-c", "user.email=platform@local"]
         if no_ff:
@@ -116,4 +118,6 @@ class WorktreeManager:
             args = [*identity, "merge", branch]
         cp = self._git(*args)
         if cp.returncode != 0:
-            raise WorktreeError(f"合并任务分支失败: {cp.stderr.strip() or cp.stdout.strip()}")
+            err = cp.stderr.strip() or cp.stdout.strip()
+            self._git("merge", "--abort")
+            raise WorktreeError(f"合并任务分支失败（已自动回滚）: {err}")

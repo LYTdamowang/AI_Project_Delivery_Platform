@@ -13,18 +13,14 @@
 
 实现矩阵：
 - `MockExecutor`：V0.1 实现，用于测试和 CI，不依赖网络
-- `CodexCLIExecutor`：待 TBD-04 核实后实现（`codex exec` 的参数、JSON 输出格式、会话恢复）
+- `CodexCLIExecutor`：✅ 已实现（2026-12-25），封装 `codex login status` 与 `codex exec --json --sandbox <mode> --cd <dir> --skip-git-repo-check -`（提示词走 stdin，解析 JSONL `item.completed` / `turn.completed` 事件，识别 `QUOTA_HIT`，支持超时与取消）
 - `CodexSDKExecutor`：V0.2+ 评估（SDK 语言、无头登录方式待核实）
 
-## 未核实项（TBD-04）
+## 核实状态（2026-12-25）
 
-以下内容在核实前**不得写死在代码中**：
-1. `codex exec` 的准确参数集合与 `--json` 输出事件格式
-2. ChatGPT Plus 登录态能否被 CLI 无头环境复用
-3. SDK 的语言和绑定方式（Python 后端可能需要 Node 桥接）
-4. 会话创建/恢复/续跑的 API 形态
-
-核实方式：以官方文档为准实现 CodexCLIExecutor，实现前先写最小冒烟脚本验证输出格式。
+1. **已核实并封装**：`codex exec --json --sandbox <mode> --cd <dir> --skip-git-repo-check -`、`item.completed`（`agent_message` / `file_change`）、`turn.completed`（`usage`）、`codex login status`。
+2. **待本机实测**：免费版 / Plus 账号在 `codex login` 后的无头复用行为（需在安装 `@openai/codex` CLI 后通过设置页「测试连接 / Ping」验证）。
+3. **仍待核实**：SDK 语言绑定方式与会话续跑 API 形态。
 
 ## 后果
 

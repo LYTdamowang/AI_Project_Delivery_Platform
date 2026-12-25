@@ -11,7 +11,11 @@ from sqlalchemy.orm import Session
 from core.database import get_db
 from models.database import Event, Project, Task
 from schemas import TaskCreate, TaskResponse
-from services.scheduler import finalize_task_worktree
+from services.scheduler import (
+    _cleanup_task_worktree,
+    cancel_task_active_runs,
+    finalize_task_worktree,
+)
 
 router = APIRouter()
 
@@ -54,10 +58,13 @@ def list_tasks(project_id: int | None = None, db: Session = Depends(get_db)):
 def create_task(payload: TaskCreate, db: Session = Depends(get_db)):
     deps = list(payload.depends_on or [])
 
-    # GAP-03：依赖 ID 存在性校验 + DAG 环检测
+    # GAP-03：依赖 ID 存在性 + 同项目归属校验 + DAG 环检测
     for dep_id in deps:
-        if db.get(Task, dep_id) is None:
+        dep_task = db.get(Task, dep_id)
+        if dep_task is None:
             raise HTTPException(status_code=422, detail=f"依赖任务 {dep_id} 不存在")
+        if dep_task.project_id != payload.project_id:
+            raise HTTPException(status_code=422, detail=f"依赖任务 {dep_id} 不属于当前项目")
 
     # 新任务尚未落库，用一个临时占位 ID（取当前最大 ID + 1）做环检测
     max_id_row = db.query(Task.id).order_by(Task.id.desc()).first()
@@ -117,8 +124,8 @@ def _task_event(db: Session, task: Task, event_type: str, message: str) -> None:
 
 
 @router.post("/{task_id}/pause", response_model=TaskResponse)
-def pause_task(task_id: int, db: Session = Depends(get_db)):
-    """暂停任务（pending/running → paused）；调度器不会领取 paused 任务"""
+async def pause_task(task_id: int, db: Session = Depends(get_db)):
+    """暂停任务（pending/running → paused）；同时尝试中断运行中的执行器"""
     task = db.get(Task, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")
@@ -127,6 +134,7 @@ def pause_task(task_id: int, db: Session = Depends(get_db)):
     task.status = "paused"
     _task_event(db, task, "task.paused", f"任务已暂停: {task.name}")
     db.commit()
+    await cancel_task_active_runs(db, task.id)
     db.refresh(task)
     return task
 
@@ -148,8 +156,8 @@ def resume_task(task_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{task_id}/cancel", response_model=TaskResponse)
-def cancel_task(task_id: int, db: Session = Depends(get_db)):
-    """取消任务（终态 completed/cancelled 不能取消）"""
+async def cancel_task(task_id: int, db: Session = Depends(get_db)):
+    """取消任务（终态 completed/cancelled 不能取消）；同时尝试中断运行中的执行器"""
     task = db.get(Task, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")
@@ -158,6 +166,7 @@ def cancel_task(task_id: int, db: Session = Depends(get_db)):
     task.status = "cancelled"
     _task_event(db, task, "task.cancelled", f"任务已取消: {task.name}")
     db.commit()
+    await cancel_task_active_runs(db, task.id)
     db.refresh(task)
     return task
 
@@ -170,18 +179,21 @@ class RejectPayload(BaseModel):
 
 @router.post("/{task_id}/accept", response_model=TaskResponse)
 def accept_task(task_id: int, db: Session = Depends(get_db)):
-    """任务级验收通过：review → completed"""
+    """任务级验收通过：合并 worktree → review → completed（冲突则返回 409）"""
     task = db.get(Task, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")
     if task.status != "review":
         raise HTTPException(status_code=409, detail=f"任务状态 {task.status} 不在待验收状态")
+    project = db.get(Project, task.project_id)
+    if project is not None and not finalize_task_worktree(db, project, task):
+        raise HTTPException(
+            status_code=409,
+            detail="任务改动合并存在冲突（已自动回滚），请解决冲突后重试验收",
+        )
     task.status = "completed"
     task.completed_at = datetime.now(UTC)
     _task_event(db, task, "task.accepted", f"任务验收通过: {task.name}")
-    project = db.get(Project, task.project_id)
-    if project is not None:
-        finalize_task_worktree(db, project, task)
     db.commit()
     db.refresh(task)
     return task
@@ -189,7 +201,7 @@ def accept_task(task_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{task_id}/reject", response_model=TaskResponse)
 def reject_task(task_id: int, payload: RejectPayload, db: Session = Depends(get_db)):
-    """任务级打回重做：review/completed/failed → pending（带原因，下次调度重跑）"""
+    """任务级打回重做：review/completed/failed → pending（带原因并清理旧脏 worktree）"""
     task = db.get(Task, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")
@@ -199,6 +211,8 @@ def reject_task(task_id: int, payload: RejectPayload, db: Session = Depends(get_
     task.reject_reason = payload.reason or ""
     task.started_at = None
     task.completed_at = None
+    project = db.get(Project, task.project_id)
+    _cleanup_task_worktree(project, task.id)
     db.add(Event(
         project_id=task.project_id,
         task_id=task.id,

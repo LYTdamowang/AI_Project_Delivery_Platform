@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from core.config import settings
 from core.database import get_db
 from models.database import Event, Project
+from services.workspace_sync import sync_workspaces
 
 router = APIRouter()
 
@@ -104,4 +105,14 @@ def import_workspace(payload: ImportRequest, db: Session = Depends(get_db)):
         "id": project.id,
         "name": project.name,
         "project_path": project.project_path,
+    }
+
+
+@router.post("/sync")
+def trigger_workspace_sync(db: Session = Depends(get_db)):
+    """显式触发 workspaces/ 与数据库的双向同步。"""
+    created = sync_workspaces(db)
+    return {
+        "created_count": len(created),
+        "created_project_ids": [p.id for p in created],
     }

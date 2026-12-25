@@ -2,13 +2,22 @@
 AI Project Delivery Platform - 核心配置
 """
 
-from pydantic_settings import BaseSettings
-from pydantic import Field
+from pathlib import Path
 from typing import List, Optional
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# 仓库根目录：server/src/core/config.py → 上溯 3 层
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_DEFAULT_DB_PATH = (_REPO_ROOT / "server" / "data" / "app.db").as_posix()
+_DEFAULT_TEMP_DIR = str(_REPO_ROOT / "server" / "data" / "temp")
 
 
 class Settings(BaseSettings):
     """应用配置"""
+
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
 
     # 环境配置
     env: str = Field(default="development")
@@ -22,11 +31,11 @@ class Settings(BaseSettings):
     # CORS 配置
     cors_origins: List[str] = Field(default=["http://localhost:3000"])
 
-    # 数据库配置
-    database_url: str = Field(default="sqlite:///./data/app.db")
+    # 数据库配置（默认固定为仓库 server/data/app.db 绝对路径，避免受启动 cwd 影响）
+    database_url: str = Field(default=f"sqlite:///{_DEFAULT_DB_PATH}")
 
-    # Codex 执行配置（具体参数待 TBD-04 按官方文档核实）
-    codex_executor: str = Field(default="cli")  # cli | sdk | mock
+    # Codex 执行配置
+    codex_executor: str = Field(default="cli")  # cli | mock-demo | mock | sdk
     codex_cli_path: str = Field(default="codex")
     codex_sandbox_mode: str = Field(default="workspace-write")
     codex_auth_mode: str = Field(default="chatgpt")  # chatgpt（复用 codex login 的 Plus 账号登录态，默认）| api_key
@@ -41,7 +50,7 @@ class Settings(BaseSettings):
     templates_dir: str = Field(default="")
 
     # 临时文件目录
-    temp_dir: str = Field(default="./data/temp")
+    temp_dir: str = Field(default=_DEFAULT_TEMP_DIR)
 
     # 日志配置
     log_level: str = Field(default="INFO")
@@ -60,10 +69,6 @@ class Settings(BaseSettings):
     git_executable: str = Field(default="git")
     git_proxy_url: str = Field(default="")  # 直连失败时的单命令级代理重试，留空不重试
     platform_repo_url: str = Field(default="")  # 平台自身仓库地址（留空则读取本仓库 origin）
-
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
 
 
 # 全局配置实例

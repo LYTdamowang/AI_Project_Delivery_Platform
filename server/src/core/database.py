@@ -2,16 +2,35 @@
 数据库会话与表初始化
 """
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from core.config import settings
 from models.database import Base
 
-# SQLite 需要开启外键约束
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
+is_sqlite = settings.database_url.startswith("sqlite")
+connect_args = {"check_same_thread": False} if is_sqlite else {}
 
 engine = create_engine(settings.database_url, connect_args=connect_args)
+
+
+def configure_sqlite_engine(target_engine) -> None:
+    """为 SQLite 连接开启外键约束、WAL 模式与锁等待超时。"""
+
+    @event.listens_for(target_engine, "connect")
+    def _set_sqlite_pragma(dbapi_conn, _connection_record) -> None:
+        cursor = dbapi_conn.cursor()
+        try:
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA busy_timeout=5000")
+        finally:
+            cursor.close()
+
+
+if is_sqlite:
+    configure_sqlite_engine(engine)
+
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 # 轻量迁移：已有 SQLite 表缺失的新增列（无 Alembic 时的兜底）

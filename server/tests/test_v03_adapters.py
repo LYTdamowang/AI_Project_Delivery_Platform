@@ -133,10 +133,12 @@ class TestAdapterApi:
         assert len(client.get("/api/v1/adapters").json()) == 1
 
     def test_verify_success_then_reusable(self, client, tmp_path):
+        ws = tmp_path / "workspaces" / "sample_ok"
+        ws.mkdir(parents=True)
         adapter = self._create(client)
         r = client.post(
             f"/api/v1/adapters/{adapter['id']}/verify",
-            params={"workspace_path": str(tmp_path)},
+            params={"workspace_path": str(ws)},
         )
         assert r.status_code == 200, r.text
         body = r.json()
@@ -148,13 +150,15 @@ class TestAdapterApi:
         assert verified[0]["last_verified_at"] is not None
 
     def test_verify_failure_not_verified(self, client, tmp_path):
+        ws = tmp_path / "workspaces" / "sample_fail"
+        ws.mkdir(parents=True)
         adapter = self._create(
             client,
             test_command=py_cmd("import sys; sys.exit(1)"),
         )
         r = client.post(
             f"/api/v1/adapters/{adapter['id']}/verify",
-            params={"workspace_path": str(tmp_path)},
+            params={"workspace_path": str(ws)},
         )
         body = r.json()
         assert body["verified"] is False
@@ -162,10 +166,12 @@ class TestAdapterApi:
         assert client.get("/api/v1/adapters?verified_only=true").json() == []
 
     def test_detect_endpoint(self, client, tmp_path):
-        (tmp_path / "pyproject.toml").write_text(
+        ws = tmp_path / "workspaces" / "sample_detect"
+        ws.mkdir(parents=True)
+        (ws / "pyproject.toml").write_text(
             '[project]\ndependencies = ["fastapi"]\n', encoding="utf-8"
         )
-        r = client.post("/api/v1/adapters/detect", params={"workspace_path": str(tmp_path)})
+        r = client.post("/api/v1/adapters/detect", params={"workspace_path": str(ws)})
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["detected"]["framework"] == "fastapi"

@@ -13,8 +13,8 @@
 | 01 需求分析 | ✅ | ✅ | FR-01~FR-11 含 AC 编号；OPEN-01~03 预留接口；OPEN-04 已确认 | [requirements-spec](docs/01-requirements/requirements-spec.md) · [open-questions](docs/01-requirements/open-questions.md) · [stage-report](docs/01-requirements/stage-report.md) |
 | 02 技术方案 | ✅ | ✅ | 7 份设计文档 + 5 份 ADR 产出；接口层含 TBD-04 未核实项标注；GAP-01 补偿完成 | [architecture](docs/02-architecture/architecture-overview.md) · [interfaces](docs/02-architecture/module-interfaces.md) · [data-model](docs/02-architecture/data-model.md) · [workflow](docs/02-architecture/workflow-design.md) · [events](docs/02-architecture/event-model.md) · [api](docs/02-architecture/api-design.md) · [ADR×5](docs/02-architecture/adr/ADR-001-sqlite-storage.md) · [stage-report](docs/02-architecture/stage-report.md) |
 | 03 UI 原型 | ⬜ | — | — | — |
-| 04 开发 | ◐ | — | V0.1~V0.4 完成；V0.5 与 V1.0 第一版核心闭环完成（190/190 测试通过；日志脱敏/工作流驱动/断点恢复/交付包/指标评估/DAG 图/运行日志抽屉） | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) · [stage-report-v0.3](docs/04-development/stage-report-v0.3.md) · [stage-report-v0.4](docs/04-development/stage-report-v0.4.md) · [stage-report-v0.5](docs/04-development/stage-report-v0.5.md) · [stage-report-v1.0](docs/04-development/stage-report-v1.0.md) |
-| 05 测试 | ◐ | — | 后端测试 190/190 通过；前端构建通过；正式测试报告待落档 | 全部测试见 `server/tests/` |
+| 04 开发 | ◐ | — | V0.1~V0.4 完成；V0.5、V1.0 闭环及 14 项审计 Bug 全量修复 + `CodexCLIExecutor` 完成（207/207 测试通过） | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) · [stage-report-v0.3](docs/04-development/stage-report-v0.3.md) · [stage-report-v0.4](docs/04-development/stage-report-v0.4.md) · [stage-report-v0.5](docs/04-development/stage-report-v0.5.md) · [stage-report-v1.0](docs/04-development/stage-report-v1.0.md) |
+| 05 测试 | ◐ | — | 后端测试 207/207 通过（Pydantic v1 告警已消除）；前端构建通过；正式测试报告待落档 | 全部测试见 `server/tests/` |
 | 06 交付 | ⬜ | — | — | — |
 
 ---

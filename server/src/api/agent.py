@@ -9,6 +9,7 @@ from core.database import get_db
 from models.database import AgentRun, Event, Project, Task
 from schemas import AgentRunResponse
 from services.run_logger import read_run_logs
+from services.scheduler import cancel_active_run
 
 router = APIRouter()
 
@@ -89,7 +90,7 @@ def get_run(run_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{run_id}/cancel", response_model=AgentRunResponse)
-def cancel_run(run_id: int, db: Session = Depends(get_db)):
+async def cancel_run(run_id: int, db: Session = Depends(get_db)):
     """取消 AgentRun（V0.4-04，FR-09 控制能力）：pending/running/waiting → cancelled"""
     run = db.get(AgentRun, run_id)
     if run is None:
@@ -108,6 +109,7 @@ def cancel_run(run_id: int, db: Session = Depends(get_db)):
         context={},
     ))
     db.commit()
+    await cancel_active_run(run.id)
     db.refresh(run)
     return run
 

@@ -73,18 +73,24 @@ class TestProjectManagement:
         assert r.status_code == 404
 
     def test_update_project_status(self, client):
+        """安全约束：禁止通过 PATCH 直接修改项目状态绕过门禁，需走 /advance"""
         p = make_project(client, name="状态更新项目")
         r = client.patch(f"/api/v1/projects/{p['id']}", json={"status": "requirement_analysis"})
-        assert r.status_code == 200
-        assert r.json()["status"] == "requirement_analysis"
+        assert r.status_code == 409
+        r_adv = client.post(f"/api/v1/projects/{p['id']}/advance")
+        assert r_adv.status_code == 200
+        assert r_adv.json()["status"] == "requirement_analysis"
 
     def test_update_project_status_review_states(self, client):
-        """GAP-02：新增的三个状态可以正常写入和读取"""
+        """GAP-02：枚举包含三个评审/修复状态，但 PATCH 不能越权跳过状态机"""
+        from schemas import ProjectStatus
+
+        for status in ("requirement_review", "design_review", "fixing"):
+            assert ProjectStatus(status).value == status
         p = make_project(client, name="门禁状态项目")
         for status in ("requirement_review", "design_review", "fixing"):
             r = client.patch(f"/api/v1/projects/{p['id']}", json={"status": status})
-            assert r.status_code == 200, f"status={status} 写入失败: {r.text}"
-            assert r.json()["status"] == status
+            assert r.status_code == 409
 
     def test_update_project_priority(self, client):
         p = make_project(client, name="优先级项目")

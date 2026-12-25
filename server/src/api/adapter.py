@@ -1,6 +1,10 @@
 """
 技术栈适配器 API（V0.3，FR-05）
+
+安全约束：workspace_path 必须位于受管 workspaces/ 根目录内。
 """
+
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -13,8 +17,24 @@ from services.adapters import (
     generate_adapter_spec,
     spec_from_dict,
 )
+from services.workspace_sync import workspaces_root
 
 router = APIRouter()
+
+
+def _validate_workspace_path(workspace_path: str) -> str:
+    """校验传入的 workspace_path 必须位于受管 workspaces/ 根目录内。"""
+    cleaned = (workspace_path or "").strip()
+    if not cleaned:
+        raise HTTPException(status_code=422, detail="workspace_path 不能为空")
+    target = Path(cleaned).resolve()
+    root = workspaces_root().resolve()
+    if not target.is_relative_to(root):
+        raise HTTPException(
+            status_code=403,
+            detail="workspace_path 必须位于受管 workspaces/ 目录内",
+        )
+    return str(target)
 
 
 class AdapterCreate(BaseModel):
@@ -51,7 +71,8 @@ def create_adapter(payload: AdapterCreate, db: Session = Depends(get_db)):
 @router.post("/detect")
 def detect_workspace(workspace_path: str):
     """识别工作区技术栈并生成建议的 Adapter 规格（不落库）"""
-    stack = detect_stack(workspace_path)
+    safe_path = _validate_workspace_path(workspace_path)
+    stack = detect_stack(safe_path)
     spec = generate_adapter_spec(stack)
     return {
         "detected": {
@@ -77,11 +98,14 @@ def detect_workspace(workspace_path: str):
 @router.post("/{adapter_id}/verify")
 def verify_adapter(adapter_id: int, workspace_path: str, db: Session = Depends(get_db)):
     """实际验证 Adapter：环境检测 + 执行 build/test 命令；通过才 is_verified=true"""
+    safe_path = _validate_workspace_path(workspace_path)
     manager = AdapterManager(db)
     try:
-        return manager.verify_adapter(adapter_id, workspace_path)
+        return manager.verify_adapter(adapter_id, safe_path)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
 
 @router.get("/{adapter_id}")

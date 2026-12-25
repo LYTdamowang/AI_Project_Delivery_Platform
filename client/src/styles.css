@@ -1572,3 +1572,27 @@ button:disabled {
   font-family: var(--mono);
   font-size: 11px;
 }
+
+.artifact-image-wrap {
+  display: flex;
+  justify-content: center;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+
+.artifact-image {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.live-dot.is-connecting {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.live-dot.is-off {
+  background: var(--critical-soft);
+  color: var(--critical-text);
+}

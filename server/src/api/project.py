@@ -2,7 +2,12 @@
 项目管理 API
 """
 
+from datetime import datetime, UTC
+from pathlib import Path
+import shutil
+
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from core.database import get_db
@@ -12,6 +17,7 @@ from schemas import (
 )
 from providers.github import GitProviderError, GitHubProvider, HighRiskOperationError
 from services.pr_flow import PRFlowError, TaskDeliveryFlow
+from services.requirement_input import save_requirement_text
 from services.workflow_engine import (
     GateCheckFailed,
     InvalidTransitionError,
@@ -19,8 +25,9 @@ from services.workflow_engine import (
     WorkflowEngine,
 )
 from services.workspace_init import WorkspaceInitService
-from services.workspace_sync import sync_workspaces
+from services.workspace_sync import delete_project_records, sync_workspaces, workspaces_root
 from services.worktree import WorktreeError, WorktreeManager
+from workflow.state_machine import REVIEW_STATES, forward_states
 from workflow.state_machine import REVIEW_STATES, forward_states
 
 router = APIRouter()
@@ -97,11 +104,12 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db)):
 def projects_overview(
     page: int = 1,
     page_size: int = 4,
+    sync: bool = True,
     db: Session = Depends(get_db),
 ):
-    """项目总览（V0.4 首页卡片用，分页）：每个项目聚合任务/产物/执行统计与最新事件"""
-    # 自动同步：workspaces/ 下手动创建/复制的受管工作区目录自动登记为项目
-    sync_workspaces(db)
+    """项目总览（V0.4 首页卡片用，分页 + 批量聚合无 N+1）"""
+    if sync:
+        sync_workspaces(db)
 
     page = max(1, page)
     page_size = max(1, min(page_size, 50))
@@ -113,19 +121,61 @@ def projects_overview(
         .limit(page_size)
         .all()
     )
+    project_ids = [p.id for p in projects]
+
+    task_stats: dict[int, tuple[int, int, int]] = {}
+    artifact_counts: dict[int, int] = {}
+    run_counts: dict[int, int] = {}
+    latest_events: dict[int, Event] = {}
+
+    if project_ids:
+        for pid, t_total, t_completed, t_failed in (
+            db.query(
+                Task.project_id,
+                func.count(Task.id),
+                func.sum(case((Task.status == "completed", 1), else_=0)),
+                func.sum(case((Task.status == "failed", 1), else_=0)),
+            )
+            .filter(Task.project_id.in_(project_ids))
+            .group_by(Task.project_id)
+            .all()
+        ):
+            task_stats[pid] = (int(t_total or 0), int(t_completed or 0), int(t_failed or 0))
+
+        for pid, cnt in (
+            db.query(DocumentArtifact.project_id, func.count(DocumentArtifact.id))
+            .filter(DocumentArtifact.project_id.in_(project_ids))
+            .group_by(DocumentArtifact.project_id)
+            .all()
+        ):
+            artifact_counts[pid] = int(cnt or 0)
+
+        for pid, cnt in (
+            db.query(AgentRun.project_id, func.count(AgentRun.id))
+            .filter(AgentRun.project_id.in_(project_ids))
+            .group_by(AgentRun.project_id)
+            .all()
+        ):
+            run_counts[pid] = int(cnt or 0)
+
+        latest_ids = [
+            eid
+            for (eid,) in (
+                db.query(func.max(Event.id))
+                .filter(Event.project_id.in_(project_ids))
+                .group_by(Event.project_id)
+                .all()
+            )
+            if eid is not None
+        ]
+        if latest_ids:
+            for ev in db.query(Event).filter(Event.id.in_(latest_ids)).all():
+                latest_events[ev.project_id] = ev
+
     items = []
     for p in projects:
-        tasks = db.query(Task).filter(Task.project_id == p.id).all()
-        artifacts_count = (
-            db.query(DocumentArtifact).filter(DocumentArtifact.project_id == p.id).count()
-        )
-        runs_count = db.query(AgentRun).filter(AgentRun.project_id == p.id).count()
-        latest = (
-            db.query(Event)
-            .filter(Event.project_id == p.id)
-            .order_by(Event.id.desc())
-            .first()
-        )
+        t_total, t_completed, t_failed = task_stats.get(p.id, (0, 0, 0))
+        latest = latest_events.get(p.id)
         items.append({
             "id": p.id,
             "name": p.name,
@@ -137,11 +187,11 @@ def projects_overview(
             "needs_human_review": p.needs_human_review,
             "created_at": p.created_at.isoformat() if p.created_at else None,
             "updated_at": p.updated_at.isoformat() if p.updated_at else None,
-            "task_total": len(tasks),
-            "task_completed": sum(1 for t in tasks if t.status == "completed"),
-            "task_failed": sum(1 for t in tasks if t.status == "failed"),
-            "artifact_count": artifacts_count,
-            "agent_run_count": runs_count,
+            "task_total": t_total,
+            "task_completed": t_completed,
+            "task_failed": t_failed,
+            "artifact_count": artifact_counts.get(p.id, 0),
+            "agent_run_count": run_counts.get(p.id, 0),
             "latest_event": (
                 {
                     "event_type": latest.event_type,
@@ -178,7 +228,15 @@ def update_project(project_id: int, payload: ProjectUpdate, db: Session = Depend
         raise HTTPException(status_code=404, detail="项目不存在")
     data = payload.model_dump(exclude_unset=True)
     if "status" in data and data["status"] is not None:
-        project.status = data["status"].value if hasattr(data["status"], "value") else data["status"]
+        new_status = data["status"].value if hasattr(data["status"], "value") else data["status"]
+        if new_status != project.status:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "INVALID_STATUS_TRANSITION",
+                    "message": "不能通过 PATCH 直接修改项目状态，请使用 /advance、/review 或 /cancel 接口",
+                },
+            )
     if "priority" in data and data["priority"] is not None:
         project.priority = data["priority"].value if hasattr(data["priority"], "value") else data["priority"]
     for field in ("name", "description", "customer", "due_date", "needs_human_review", "human_reviewed"):
@@ -194,7 +252,21 @@ def delete_project(project_id: int, db: Session = Depends(get_db)):
     project = db.get(Project, project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="项目不存在")
-    db.delete(project)
+
+    # 移走受管工作区目录到隐藏回收站 .deleted/，防止下次 sync_workspaces 自动“复活”
+    if project.project_path:
+        root = workspaces_root().resolve()
+        ws = Path(project.project_path).resolve()
+        if ws.is_dir() and ws.is_relative_to(root) and ws != root:
+            trash_dir = root / ".deleted"
+            trash_dir.mkdir(parents=True, exist_ok=True)
+            ts = datetime.now(UTC).strftime("%Y%m%d%H%M%S%f")
+            try:
+                shutil.move(str(ws), str(trash_dir / f"{ws.name}_{ts}"))
+            except OSError:
+                pass
+
+    delete_project_records(db, project)
     db.commit()
     return ResponseModel(success=True, message="项目已删除")
 
