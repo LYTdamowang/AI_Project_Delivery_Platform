@@ -1370,3 +1370,205 @@ button:disabled {
   padding-top: 16px;
   border-top: 1px solid var(--hairline);
 }
+
+/* ─── V1.0 新增：视图切换 / 指标条 / DAG 图 / 产物分组 / 运行日志 ─────────── */
+
+.segmented {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.metrics-bar {
+  padding: 12px 18px;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.metric-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.metric-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dag-scroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.dag-node {
+  cursor: pointer;
+}
+
+.dag-rect {
+  fill: var(--surface);
+  stroke: var(--hairline);
+  stroke-width: 1.5;
+}
+
+.dag-rect.dag-status-completed {
+  stroke: var(--good-text);
+}
+
+.dag-rect.dag-status-running {
+  stroke: var(--accent);
+}
+
+.dag-rect.dag-status-failed {
+  stroke: var(--critical-text);
+}
+
+.dag-rect.dag-status-review {
+  stroke: var(--warning-text);
+}
+
+.dag-card {
+  padding: 8px 10px;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.dag-card-title {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dag-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.dag-card-scope {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.artifact-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.artifact-group-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-bottom: 8px;
+}
+
+.run-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.run-item {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  background: var(--surface);
+}
+
+.run-item:hover {
+  border-color: var(--accent-soft-2);
+  background: var(--accent-soft);
+}
+
+.run-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.run-item-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.run-log-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.run-log-section h4 {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.run-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.run-log-item {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  background: var(--surface-2);
+  font-size: 12px;
+}
+
+.run-log-item.run-log-error {
+  border-color: var(--critical-text);
+}
+
+.run-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.run-log-msg {
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.run-log-details {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  background: var(--surface);
+  border-radius: 4px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+}

@@ -15,6 +15,7 @@ from core.config import settings
 from core.database import init_db, SessionLocal
 from api import router as api_router
 from services.codex_settings import CodexSettingsService
+from services.recovery import recover_interrupted_runs
 from services.workspace_sync import sync_workspaces
 
 
@@ -34,8 +35,9 @@ async def lifespan(app: FastAPI):
     # 加载本地覆盖的 Codex 设置（如 data/runtime_settings.json 存在）
     CodexSettingsService().load_overrides()
 
-    # 启动时自动同步 workspaces/ 下未登记的工作区目录
+    # 启动时恢复中断的 running 任务/AgentRun（AC-02-1）并同步 workspaces/
     with SessionLocal() as db:
+        recover_interrupted_runs(db)
         sync_workspaces(db)
 
     yield

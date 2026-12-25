@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from models.database import AgentRun, Event, Task
+from models.database import AgentRun, Event, Project, Task
 from schemas import AgentRunResponse
+from services.run_logger import read_run_logs
 
 router = APIRouter()
 
@@ -48,6 +49,37 @@ def create_run(
     return run
 
 
+@router.get("/{run_id}/logs")
+def get_run_logs(
+    run_id: int,
+    offset: int = 0,
+    limit: int = 200,
+    db: Session = Depends(get_db),
+):
+    """分页读取 AgentRun 的原始 JSONL 日志（双层日志通道，FR-09）"""
+    run = db.get(AgentRun, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="执行记录不存在")
+    project = db.get(Project, run.project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="项目不存在")
+
+    total, entries = read_run_logs(
+        project.project_path or "",
+        run.id,
+        offset=offset,
+        limit=min(max(1, limit), 1000),
+    )
+    return {
+        "run_id": run.id,
+        "task_id": run.task_id,
+        "project_id": run.project_id,
+        "status": run.status,
+        "total": total,
+        "entries": entries,
+    }
+
+
 @router.get("/{run_id}", response_model=AgentRunResponse)
 def get_run(run_id: int, db: Session = Depends(get_db)):
     run = db.get(AgentRun, run_id)
@@ -78,3 +110,34 @@ def cancel_run(run_id: int, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(run)
     return run
+
+
+@router.get("/{run_id}/logs")
+def get_run_logs(
+    run_id: int,
+    offset: int = 0,
+    limit: int = 200,
+    db: Session = Depends(get_db),
+):
+    """分页读取 AgentRun 的原始 JSONL 日志（双层日志通道，FR-09）"""
+    run = db.get(AgentRun, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="执行记录不存在")
+    project = db.get(Project, run.project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="项目不存在")
+
+    total, entries = read_run_logs(
+        project.project_path or "",
+        run.id,
+        offset=offset,
+        limit=min(max(1, limit), 1000),
+    )
+    return {
+        "run_id": run.id,
+        "task_id": run.task_id,
+        "project_id": run.project_id,
+        "status": run.status,
+        "total": total,
+        "entries": entries,
+    }

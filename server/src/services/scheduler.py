@@ -24,7 +24,9 @@ from core.interfaces import AgentExecutor, ExecutionContext, ExecutionResult, Ex
 from models.database import AgentRun, Event, Project, Task
 from services.pr_flow import PRFlowError, commit_all
 from services.prompt_builder import build_task_prompt
+from services.run_logger import append_run_log
 from services.worktree import WorktreeError, WorktreeManager
+from utils.redact import redact_data, redact_text
 
 # task_type → agent_type 映射
 TASK_TYPE_AGENT_MAP: dict[str, str] = {
@@ -162,8 +164,8 @@ class Scheduler:
             agent_run_id=agent_run_id,
             event_type=event_type,
             severity=severity,
-            message=message,
-            details=details or {},
+            message=redact_text(message),
+            details=redact_data(details or {}),
             context={},
         ))
 
@@ -209,6 +211,10 @@ class Scheduler:
                 workspace_path=workspace_path,
                 prompt=build_task_prompt(self.db, project, task) or task.description or task.name,
                 agent_type=agent_type,
+                extra={
+                    "stage": task.stage,
+                    "files_scope": list(task.files_scope or []),
+                },
             )
             for task, run, agent_type, workspace_path in prepared
         ]
@@ -275,6 +281,14 @@ class Scheduler:
             task_id=task.id,
             agent_run_id=run.id,
         )
+        append_run_log(
+            project.project_path,
+            run.id,
+            "info",
+            "agent.started",
+            f"Agent 启动: {agent_type}",
+            {"task_id": task.id, "workspace_path": workspace_path},
+        )
         return run, agent_type, workspace_path
 
     def _finish_task(
@@ -287,6 +301,36 @@ class Scheduler:
     ) -> None:
         """根据执行结果更新任务/AgentRun 状态并写事件（含重试/熔断/待验收）"""
         finished = datetime.now(UTC)
+
+        # 双层日志通道：原始事件与输出落盘到 runs/<run_id>.jsonl（统一脱敏）
+        for raw in result.raw_events or []:
+            if isinstance(raw, dict):
+                append_run_log(
+                    project.project_path,
+                    run.id,
+                    str(raw.get("level", "debug")),
+                    str(raw.get("kind", raw.get("event_type", "agent.event"))),
+                    str(raw.get("message", "")),
+                    raw.get("details") if isinstance(raw.get("details"), dict) else raw,
+                )
+        if result.output:
+            append_run_log(
+                project.project_path,
+                run.id,
+                "info",
+                "agent.output",
+                result.output,
+                {"files_changed": list(result.files_changed or [])},
+            )
+        if result.error_message:
+            append_run_log(
+                project.project_path,
+                run.id,
+                "error",
+                "agent.error",
+                result.error_message,
+                {"status": result.status.value},
+            )
 
         if result.status == ExecutionStatus.COMPLETED:
             # files_scope 硬校验：worktree 里的改动超出声明范围 → 任务失败（不靠提示词）

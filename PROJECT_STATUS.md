@@ -13,8 +13,8 @@
 | 01 需求分析 | ✅ | ✅ | FR-01~FR-11 含 AC 编号；OPEN-01~03 预留接口；OPEN-04 已确认 | [requirements-spec](docs/01-requirements/requirements-spec.md) · [open-questions](docs/01-requirements/open-questions.md) · [stage-report](docs/01-requirements/stage-report.md) |
 | 02 技术方案 | ✅ | ✅ | 7 份设计文档 + 5 份 ADR 产出；接口层含 TBD-04 未核实项标注；GAP-01 补偿完成 | [architecture](docs/02-architecture/architecture-overview.md) · [interfaces](docs/02-architecture/module-interfaces.md) · [data-model](docs/02-architecture/data-model.md) · [workflow](docs/02-architecture/workflow-design.md) · [events](docs/02-architecture/event-model.md) · [api](docs/02-architecture/api-design.md) · [ADR×5](docs/02-architecture/adr/ADR-001-sqlite-storage.md) · [stage-report](docs/02-architecture/stage-report.md) |
 | 03 UI 原型 | ⬜ | — | — | — |
-| 04 开发 | ◐ | — | V0.1~V0.3 完成；V0.4 全部完成（仪表盘 + 文档产物浏览 + 实时事件 + 暂停/恢复）：128/128 测试通过 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) · [stage-report-v0.3](docs/04-development/stage-report-v0.3.md) · [stage-report-v0.4](docs/04-development/stage-report-v0.4.md) |
-| 05 测试 | ◐ | — | 测试 128/128 通过；测试报告待落档 | 全部测试见 `server/tests/` |
+| 04 开发 | ◐ | — | V0.1~V0.4 完成；V0.5 与 V1.0 第一版核心闭环完成（190/190 测试通过；日志脱敏/工作流驱动/断点恢复/交付包/指标评估/DAG 图/运行日志抽屉） | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) · [stage-report-v0.3](docs/04-development/stage-report-v0.3.md) · [stage-report-v0.4](docs/04-development/stage-report-v0.4.md) · [stage-report-v0.5](docs/04-development/stage-report-v0.5.md) · [stage-report-v1.0](docs/04-development/stage-report-v1.0.md) |
+| 05 测试 | ◐ | — | 后端测试 190/190 通过；前端构建通过；正式测试报告待落档 | 全部测试见 `server/tests/` |
 | 06 交付 | ⬜ | — | — | — |
 
 ---
@@ -71,6 +71,19 @@
 
 ---
 
+## V1.0 任务清单（第一版核心闭环）
+
+| 编号 | 任务 | 状态 | 产出 |
+|------|------|------|------|
+| V1.0-01 | 日志双层通道与统一脱敏（FR-09） | ✅ | [redact.py](server/src/utils/redact.py) · [run_logger.py](server/src/services/run_logger.py) · [agent.py](server/src/api/agent.py) |
+| V1.0-02 | 工作流自动驱动 + `tasks.json` 导入 + Mock 闭环执行器 | ✅ | [workflow_driver.py](server/src/services/workflow_driver.py) · [workflow.py](server/src/api/workflow.py) · [mock.py](server/src/executors/mock.py) |
+| V1.0-03 | 断点恢复与失败任务恢复（AC-02-1） | ✅ | [recovery.py](server/src/services/recovery.py) · [main.py](server/src/main.py) |
+| V1.0-04 | 阶段报告与交付包中心（FR-08 AC-08-1） | ✅ | [delivery.py](server/src/services/delivery.py) · [api/delivery.py](server/src/api/delivery.py) |
+| V1.0-05 | 效果评估指标中心（FR-10） | ✅ | [metrics.py](server/src/services/metrics.py) · [api/metrics.py](server/src/api/metrics.py) |
+| V1.0-06 | 前端 DAG 依赖图、产物分组、运行日志抽屉与闭环操作按钮 | ✅ | [TaskDagView.tsx](client/src/components/TaskDagView.tsx) · [RunLogDrawer.tsx](client/src/components/RunLogDrawer.tsx) · [ProjectDashboard.tsx](client/src/pages/ProjectDashboard.tsx) |
+
+---
+
 ## 已知差距与偏差记录
 
 | 编号 | 描述 | 影响 | 状态 | 计划 |
@@ -79,7 +92,7 @@
 | GAP-02 | `ProjectStatus` 枚举缺少 `requirement_review`、`design_review`、`fixing` 三个状态 | FR-02 阶段状态机不完整 | ✅ 已修复 | `0dfc9b2` |
 | GAP-03 | `Task.depends_on` 无 DAG 环检测 | 创建循环依赖时不报错 | ✅ 已修复 | `0dfc9b2` |
 | GAP-04 | 测试共享 `data/app.db`，无隔离 | 测试间存在状态污染 | ✅ 已修复 | `0dfc9b2` |
-| GAP-05 | 主链路未打通：无需求输入、任务靠手工建、阶段停在初始化（前端无推进/验收入口）、无 Skills、未接 Codex | 与设计对话的核心交互模型不一致 | ◐ 修正中 | 见 `docs/02-architecture/closed-loop-correction.md`；已完成需求输入、阶段验收清单、任务级验收（accept/reject）、并行 files_scope 策略、Worktree 隔离接入、files_scope git diff 硬校验；待做：Skills/自动驱动、DAG 图、产物按阶段分组、日志双层通道、CodexCLIExecutor |
+| GAP-05 | 主链路未打通：无需求输入、任务靠手工建、阶段停在初始化（前端无推进/验收入口）、无 Skills、未接 Codex | 与设计对话的核心交互模型不一致 | ◐ 修正中 | 见 `docs/02-architecture/closed-loop-correction.md`；已完成需求输入、阶段验收清单、任务级验收、并行 files_scope 策略、Worktree 隔离、Skills/prompt_builder、工作流自动驱动（Mock 全闭环）、DAG 图、产物按阶段分组、日志双层通道与脱敏；待做：CodexCLIExecutor（TBD-04） |
 | GAP-06 | 验收标准未覆盖关键要求：FR 正文里的要求未逐条落成 AC（如 Worktree 隔离、Skills），把「组件写完」当「能力完成」，未做需求→实现覆盖对账 | 多条 FR 要求长期未实现而不自知 | ◐ 对账完成 | 已产出 `docs/01-requirements/coverage-matrix.md`（FR-01~11 逐条对账，✅约45 / ◐约20 / ❌约25），后续按矩阵补缺 |
 
 ---

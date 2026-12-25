@@ -73,6 +73,7 @@ export interface TaskItem {
   task_type: string;
   status: string;
   priority: number;
+  depends_on?: number[];
   stage: string | null;
   requires_review: boolean;
   files_scope: string[];
@@ -83,6 +84,68 @@ export interface TaskItem {
   completed_at: string | null;
 }
 
+export interface AgentRunItem {
+  id: number;
+  task_id: number;
+  agent_type: string;
+  run_type: string;
+  status: string;
+  input_tokens: number;
+  output_tokens: number;
+  error_message: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface RunLogEntry {
+  ts?: string;
+  level?: string;
+  kind?: string;
+  message?: string;
+  details?: Record<string, unknown>;
+}
+
+export interface RunLogsResponse {
+  run_id: number;
+  task_id: number;
+  project_id: number;
+  status: string;
+  total: number;
+  entries: RunLogEntry[];
+}
+
+export interface ProjectMetrics {
+  project_id: number;
+  status: string;
+  delivery_duration_seconds: number;
+  task_total: number;
+  task_completed: number;
+  task_failed: number;
+  task_review: number;
+  task_completion_rate: number;
+  human_interventions: number;
+  rework_count: number;
+  first_pass_test_rate: number | null;
+  doc_completeness_rate: number;
+  covered_doc_types: string[];
+  missing_doc_types: string[];
+  template_reused: boolean;
+  total_runs: number;
+  total_input_tokens: number;
+  total_output_tokens: number;
+  total_tokens: number;
+}
+
+export interface DriveStepResult {
+  project_id: number;
+  status: string;
+  created_task_ids: number[];
+  started_task_ids: number[];
+  advanced: boolean;
+  awaiting_review: boolean;
+  stage_check: StageCheck;
+}
+
 export interface ProjectStatus {
   project: Project;
   tasks: {
@@ -91,6 +154,9 @@ export interface ProjectStatus {
     running: number;
     completed: number;
     failed: number;
+    review?: number;
+    paused?: number;
+    cancelled?: number;
   };
   task_list: TaskItem[];
   agent_runs: {
@@ -99,6 +165,7 @@ export interface ProjectStatus {
     completed: number;
     failed: number;
   };
+  recent_runs?: AgentRunItem[];
   artifacts: ArtifactItem[];
   recent_events: EventItem[];
 }

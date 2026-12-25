@@ -67,6 +67,9 @@ def project_status(project_id: int, db: Session = Depends(get_db)):
             "running": count(tasks, "status"),
             "completed": sum(1 for t in tasks if t.status == "completed"),
             "failed": sum(1 for t in tasks if t.status == "failed"),
+            "review": sum(1 for t in tasks if t.status == "review"),
+            "paused": sum(1 for t in tasks if t.status == "paused"),
+            "cancelled": sum(1 for t in tasks if t.status == "cancelled"),
         },
         "task_list": [
             {
@@ -75,6 +78,7 @@ def project_status(project_id: int, db: Session = Depends(get_db)):
                 "task_type": t.task_type,
                 "status": t.status,
                 "priority": t.priority,
+                "depends_on": t.depends_on or [],
                 "stage": t.stage,
                 "requires_review": t.requires_review,
                 "files_scope": t.files_scope or [],
@@ -92,6 +96,21 @@ def project_status(project_id: int, db: Session = Depends(get_db)):
             "completed": sum(1 for r in runs if r.status == "completed"),
             "failed": sum(1 for r in runs if r.status in ("failed", "timeout")),
         },
+        "recent_runs": [
+            {
+                "id": r.id,
+                "task_id": r.task_id,
+                "agent_type": r.agent_type,
+                "run_type": r.run_type,
+                "status": r.status,
+                "input_tokens": r.input_tokens or 0,
+                "output_tokens": r.output_tokens or 0,
+                "error_message": r.error_message,
+                "started_at": r.started_at.isoformat() if r.started_at else None,
+                "completed_at": r.completed_at.isoformat() if r.completed_at else None,
+            }
+            for r in sorted(runs, key=lambda x: x.id, reverse=True)[:30]
+        ],
         "artifacts": [
             {
                 "id": a.id,

@@ -1,4 +1,14 @@
-import type { ArtifactContent, CodexSettings, OverviewPage, Project, ProjectStatus, StageCheck } from './types';
+import type {
+  ArtifactContent,
+  CodexSettings,
+  DriveStepResult,
+  OverviewPage,
+  Project,
+  ProjectMetrics,
+  ProjectStatus,
+  RunLogsResponse,
+  StageCheck,
+} from './types';
 
 const BASE = '/api/v1';
 
@@ -69,13 +79,49 @@ export function rejectTask(taskId: number, reason: string): Promise<unknown> {
 
 export function createTask(
   projectId: number,
-  payload: { name: string; task_type: string; priority?: number },
+  payload: {
+    name: string;
+    task_type: string;
+    priority?: number;
+    stage?: string;
+    requires_review?: boolean;
+    files_scope?: string[];
+    depends_on?: number[];
+  },
 ): Promise<unknown> {
   return request(`${BASE}/tasks`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ project_id: projectId, ...payload }),
   });
+}
+
+// ─── V1.0 闭环驱动 / 恢复 / 交付 / 指标 / 日志 ───────────────────────────────
+
+export function driveProject(projectId: number, useMock = true): Promise<DriveStepResult> {
+  return request<DriveStepResult>(`${BASE}/projects/${projectId}/drive?use_mock=${useMock}`, {
+    method: 'POST',
+  });
+}
+
+export function recoverProject(
+  projectId: number,
+): Promise<{ project_id: number; recovered_task_ids: number[] }> {
+  return request(`${BASE}/projects/${projectId}/recover`, { method: 'POST' });
+}
+
+export function generateDeliveryPackage(
+  projectId: number,
+): Promise<{ project_id: number; files: string[]; zip_path: string; artifact_ids: number[] }> {
+  return request(`${BASE}/projects/${projectId}/delivery-package`, { method: 'POST' });
+}
+
+export function fetchProjectMetrics(projectId: number): Promise<ProjectMetrics> {
+  return request<ProjectMetrics>(`${BASE}/projects/${projectId}/metrics`);
+}
+
+export function fetchRunLogs(runId: number, offset = 0, limit = 200): Promise<RunLogsResponse> {
+  return request<RunLogsResponse>(`${BASE}/agents/${runId}/logs?offset=${offset}&limit=${limit}`);
 }
 
 export function createArtifact(

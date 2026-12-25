@@ -77,6 +77,7 @@
 | `stage.report_updated` | stage-report 已更新 | info | project |
 | `human_review.required` | 需要人工确认 | warning | project |
 | `human_review.done` | 人工确认完成 | info | project |
+| `recovery.resumed` | 进程重启中断恢复 / 人工恢复失败任务 | warning | project |
 
 ---
 

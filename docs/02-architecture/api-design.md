@@ -130,8 +130,9 @@
 | POST | `/tasks/{id}/reject` | 任务级打回重做（body `{reason}`，→ pending）✅ V0.5 |
 | POST | `/tasks/{id}/resume` | 恢复暂停的任务（V0.4-04 已实现）|
 | POST | `/agents/{id}/cancel` | 取消 AgentRun（V0.4-04 已实现）|
+| GET | `/agents/{id}/logs` | 分页读取 AgentRun 原始 JSONL 日志（`?offset=0&limit=200`，已脱敏）✅ V1.0 |
 | POST | `/agents/{id}/resume` | 恢复暂停的 AgentRun（待实现）|
-| GET | `/projects/{id}/dag` | 获取任务 DAG 结构（待实现，用于前端可视化）|
+| GET | `/projects/{id}/dag` | 获取任务 DAG 结构（仪表盘 `/status` 的 `task_list` 已附带 `depends_on`）|
 
 ### V0.3 — 技术栈适配
 
@@ -162,13 +163,20 @@
 | GET | `/settings/codex` | 获取 Codex 账号/执行器配置 + CLI 登录状态（不含 api_key 原文）✅ 已实现 |
 | PATCH | `/settings/codex` | 更新认证方式 / CLI 路径 / 并发上限 / API Key（可选后备）✅ 已实现 |
 
-### V0.5 — 交付
+### V0.5 / V1.0 — 闭环驱动、恢复、交付与指标
 
 | 方法 | 路径 | 描述 |
 |------|------|------|
-| POST | `/projects/{id}/deliver` | 触发交付流程（生成交付包）|
-| GET | `/projects/{id}/delivery-package` | 下载交付包 |
-| GET | `/projects/{id}/coverage` | 获取需求覆盖矩阵 |
+| POST | `/projects/{id}/drive` | 驱动工作流执行一步（`?use_mock=true` 可用 Mock 闭环执行器跑通全阶段）✅ V1.0 |
+| POST | `/projects/{id}/tasks/from-plan` | 从工作区 `docs/plan/tasks.json` 校验并幂等导入任务 DAG ✅ V1.0 |
+| POST | `/projects/{id}/recover` | 恢复项目下所有 `failed` 任务为 `pending` ✅ V1.0 |
+| POST | `/projects/{id}/stage-report` | 生成标准化阶段报告 `docs/delivery/stage-report-<stage>.md` ✅ V1.0 |
+| POST | `/projects/{id}/delivery-package` | 生成交付三件套与 Zip 交付包并登记产物 ✅ V1.0 |
+| GET | `/projects/{id}/metrics` | 获取单项目效果评估指标（FR-10）✅ V1.0 |
+| GET | `/metrics/summary` | 获取平台全局效果评估指标汇总（FR-10）✅ V1.0 |
+| POST | `/projects/{id}/deliver` | 触发交付流程（规划接口）|
+| GET | `/projects/{id}/delivery-package` | 下载交付包（规划接口，当前可通过 `/artifacts/{id}/download` 下载）|
+| GET | `/projects/{id}/coverage` | 获取需求覆盖矩阵（规划接口）|
 
 ---
 

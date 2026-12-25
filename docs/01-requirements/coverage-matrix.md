@@ -29,8 +29,8 @@
 | 优先级 / 交付期限 | ◐ | 优先级排序 ✅；交付期限未参与调度 | test_v02_scheduler |
 | 超时 | ◐ | ExecutionStatus.TIMEOUT 已定义；真实执行器未接 | — |
 | 重试 / 最大重试熔断 | ✅ | scheduler _finish_task | test_v02_scheduler |
-| 断点恢复 | ❌ | 未实现（进程重启续跑）| — |
-| AC-02-1 后端重启后从最后完成阶段继续 | ❌ | 未实现 | — |
+| 断点恢复 | ✅ | services/recovery.py（启动时恢复中断 running 任务/Run + `/projects/{id}/recover`）| test_v10_recovery_delivery_metrics |
+| AC-02-1 后端重启后从最后完成阶段继续 | ✅ | main.py lifespan 调用 recover_interrupted_runs | test_v10_recovery_delivery_metrics |
 | AC-02-2 无依赖并行、有依赖不启动 | ✅ | ready_tasks + files_scope 策略 | test_v02_scheduler |
 | AC-02-3 修复循环达到上限转人工 | ✅ | 重试上限 → task.circuit_broken | test_v02_scheduler |
 
@@ -43,9 +43,9 @@
 | 额度触达 QUOTA_HIT 等待 | ✅ | scheduler | test_v02_scheduler |
 | AC-03-3 未登录明确提示 | ◐ | 设置页显示；执行器未接 | test_v04_codex_settings |
 | AgentExecutor 抽象 | ✅ | core/interfaces.py、executors/ | test_v01_workspace |
-| Agent 角色 / Skills 形式复用 | ◐ | `assets/skills/` 7 个 SKILL.md（需求分析/方案设计/原型/开发/测试修复/文档/交付检查）；工作流自动驱动待做 | test_v05_skills_prompt |
+| Agent 角色 / Skills 形式复用 | ✅ | `assets/skills/` 7 个 SKILL.md + `services/workflow_driver.py`（工作流自动驱动，Mock 闭环已跑通）| test_v05_skills_prompt、test_v10_driver_and_logs |
 | 提示词由平台组装（Skill + 任务信息 + AGENTS.md + 已有产物 + 打回原因）| ✅ | services/prompt_builder.py → 调度器传入 ExecutionContext.prompt | test_v05_skills_prompt |
-| AgentRun 记录（状态/日志/会话/Token/耗时/失败原因）| ◐ | 记录状态/Token/时间；日志/会话未接真实执行器 | test_v01_api |
+| AgentRun 记录（状态/日志/会话/Token/耗时/失败原因）| ◐ | 记录状态/Token/时间 + `runs/<run_id>.jsonl` 原始日志；真实 Codex 会话待 TBD-04 | test_v01_api、test_v10_driver_and_logs |
 | 多个写入型 Agent 并行：Worktree 隔离 | ✅ | scheduler._prepare_task + WorktreeManager | test_v05_scope_and_worktree |
 | 合并后执行集成测试 | ❌ | 有合并（finalize_task_worktree），合并后无集成测试 | — |
 | 沙箱与审批 | ◐ | codex_sandbox_mode 配置项；未接真实执行器 | — |
@@ -96,10 +96,10 @@
 
 | 条目 | 状态 | 实现 | 测试 |
 |------|------|------|------|
-| 每阶段 stage-report | ❌ | 仅平台自身有；受管项目未自动生成 | — |
-| Mermaid 架构图/ER 图自动生成 | ❌ | 仅演示文档手写 | — |
-| Demo / 截图集 / 测试报告 / 用户手册 / 交付说明 / 验收报告 | ❌ | 未实现 | — |
-| 需求覆盖矩阵 + 交付包（AC-08-1）| ❌ | 未实现 | — |
+| 每阶段 stage-report | ✅ | DeliveryService.generate_stage_report + `/projects/{id}/stage-report` | test_v10_recovery_delivery_metrics |
+| Mermaid 架构图/ER 图自动生成 | ◐ | ArtifactProducingMockExecutor 生成 Mermaid 架构图；真实 AI 生成待 Codex | test_v10_driver_and_logs |
+| Demo / 截图集 / 测试报告 / 用户手册 / 交付说明 / 验收报告 | ◐ | DeliveryService 生成交付说明/验收报告/覆盖矩阵；用户手册与截图集自动生成待补 | test_v10_recovery_delivery_metrics |
+| 需求覆盖矩阵 + 交付包（AC-08-1）| ✅ | DeliveryService.generate_delivery_package + Zip 打包 + `/projects/{id}/delivery-package` | test_v10_recovery_delivery_metrics |
 
 ## FR-09 透明可视化与可控性
 
@@ -109,25 +109,25 @@
 | WebSocket / SSE 实时推送 | ✅ | api/stream.py | test_v04_realtime |
 | 项目全局看板 | ✅ | 首页卡片 | 截图 |
 | 项目工作流视图 | ◐ | 阶段 stepper + 验收清单；待改为派生显示 | 截图 |
-| 任务执行视图（含依赖） | ◐ | 任务列表 + 抽屉；**无 DAG 图** | — |
-| AI 实时日志 | ❌ | 未实现（只有事件流）| — |
+| 任务执行视图（含依赖） | ✅ | 任务列表 + `TaskDagView` SVG 拓扑依赖图 + 抽屉 | — |
+| AI 实时日志 | ◐ | `runs/<run_id>.jsonl` 双层日志 + `GET /agents/{id}/logs` + `RunLogDrawer`；流式增量待接真实执行器 | test_v10_driver_and_logs |
 | 代码变更视图 | ❌ | 未实现 | — |
 | 测试与质量视图 | ❌ | 未实现 | — |
-| 文档与产物视图 | ✅ | 产物卡片 + 查看器 + 下载 | test_v04_dashboard |
-| 执行历史 | ◐ | 事件可回放；AgentRun 历史无 UI | — |
+| 文档与产物视图 | ✅ | 产物卡片 + 查看器 + 下载 + 按阶段分组视图 | test_v04_dashboard |
+| 执行历史 | ◐ | 事件可回放；仪表盘右侧 Agent 执行记录面板 + 日志抽屉 | test_v10_driver_and_logs |
 | 模板中心 / 规则中心 / Agent 监控 | ❌ | 未实现 | — |
 | 暂停 / 恢复 / 终止 / 打回重跑 | ✅ | pause/resume/cancel/reject | test_v04_realtime、test_v05_task_model |
 | 审批高风险操作 | ❌ | 未实现 | — |
 | 人工确认代码差异 | ◐ | PR review API；无 UI | test_v02_pr_flow |
-| 从失败节点恢复工作流 | ❌ | 未实现 | — |
-| 日志脱敏 | ❌ | 未实现 | — |
+| 从失败节点恢复工作流 | ✅ | `POST /projects/{id}/recover` + 前端「恢复失败任务」按钮 | test_v10_recovery_delivery_metrics |
+| 日志脱敏 | ✅ | `utils/redact.py`（接入 Scheduler._emit 与 run_logger）| test_v10_driver_and_logs |
 | AC-09-1 任意 AgentRun 可回放完整事件序列 | ✅ | /events?agent_run_id | test_ac_09_1 |
 
 ## FR-10 效果评估
 
 | 条目 | 状态 | 实现 | 测试 |
 |------|------|------|------|
-| 交付时间/人工介入/首次测试通过率/返工/文档完整率/模板复用率/人工工时/Token | ❌ | 未实现 | — |
+| 交付时间/人工介入/首次测试通过率/返工/文档完整率/模板复用率/人工工时/Token | ◐ | `services/metrics.py` + `/projects/{id}/metrics` + `/metrics/summary` + 仪表盘指标条（人工工时字段未录入）| test_v10_recovery_delivery_metrics |
 
 ## FR-11 GitHub 仓库集成
 

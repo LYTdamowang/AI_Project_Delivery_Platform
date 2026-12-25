@@ -5,20 +5,34 @@ import {
   cancelTask,
   createArtifact,
   createTask,
+  driveProject,
   fetchEvents,
+  fetchProjectMetrics,
   fetchProjectStatus,
   fetchStageCheck,
+  generateDeliveryPackage,
   pauseTask,
+  recoverProject,
   rejectTask,
   resumeTask,
   reviewProject,
   submitRequirementText,
   uploadRequirementFile,
 } from '../api';
-import type { ArtifactItem, EventItem, ProjectStatus, StageCheck, TaskItem } from '../types';
+import type {
+  AgentRunItem,
+  ArtifactItem,
+  EventItem,
+  ProjectMetrics,
+  ProjectStatus,
+  StageCheck,
+  TaskItem,
+} from '../types';
 import ArtifactViewer from '../components/ArtifactViewer';
 import Drawer from '../components/Drawer';
 import EventTimeline from '../components/EventTimeline';
+import RunLogDrawer from '../components/RunLogDrawer';
+import TaskDagView from '../components/TaskDagView';
 import {
   DOCUMENT_TYPES,
   STAGES,
@@ -57,20 +71,33 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const [error, setError] = useState('');
   const [liveEvents, setLiveEvents] = useState<EventItem[]>([]);
   const [stageCheck, setStageCheck] = useState<StageCheck | null>(null);
+  const [metrics, setMetrics] = useState<ProjectMetrics | null>(null);
+  const [actionMsg, setActionMsg] = useState('');
+  const [driving, setDriving] = useState(false);
 
   // 需求输入
   const [reqText, setReqText] = useState('');
   const [reqMsg, setReqMsg] = useState('');
 
+  // 视图切换
+  const [taskView, setTaskView] = useState<'list' | 'dag'>('list');
+  const [artifactView, setArtifactView] = useState<'all' | 'grouped'>('all');
+
   // 悬浮抽屉状态
   const [selectedArtifact, setSelectedArtifact] = useState<ArtifactItem | null>(null);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+  const [selectedRun, setSelectedRun] = useState<AgentRunItem | null>(null);
   const [showAllEvents, setShowAllEvents] = useState(false);
   const [allEvents, setAllEvents] = useState<EventItem[] | null>(null);
 
   // 新建任务表单
   const [taskName, setTaskName] = useState('');
   const [taskType, setTaskType] = useState('development');
+  const [showTaskAdvanced, setShowTaskAdvanced] = useState(false);
+  const [taskStage, setTaskStage] = useState('');
+  const [taskScope, setTaskScope] = useState('');
+  const [taskDeps, setTaskDeps] = useState('');
+  const [taskRequiresReview, setTaskRequiresReview] = useState(false);
 
   // 登记产物表单
   const [showArtifactForm, setShowArtifactForm] = useState(false);
@@ -86,6 +113,9 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     fetchStageCheck(projectId)
       .then(setStageCheck)
       .catch(() => setStageCheck(null));
+    fetchProjectMetrics(projectId)
+      .then(setMetrics)
+      .catch(() => setMetrics(null));
   };
 
   useEffect(() => {
@@ -94,10 +124,58 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     setLiveEvents([]);
     setSelectedArtifact(null);
     setSelectedTask(null);
+    setSelectedRun(null);
     setStageCheck(null);
+    setMetrics(null);
     setReqMsg('');
+    setActionMsg('');
     load();
   }, [projectId]);
+
+  const onDrive = async () => {
+    setDriving(true);
+    setError('');
+    setActionMsg('');
+    try {
+      const res = await driveProject(projectId, true);
+      if (res.awaiting_review) {
+        setActionMsg(`当前处于「${stageLabel(res.status)}」，等待人工验收通过或打回`);
+      } else if (res.advanced) {
+        setActionMsg(`已自动推进到「${stageLabel(res.status)}」（执行 ${res.started_task_ids.length} 个任务）`);
+      } else {
+        setActionMsg(
+          `已执行一步（新建 ${res.created_task_ids.length} 个任务，运行 ${res.started_task_ids.length} 个任务）`,
+        );
+      }
+      load();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setDriving(false);
+    }
+  };
+
+  const onRecover = async () => {
+    setError('');
+    try {
+      const res = await recoverProject(projectId);
+      setActionMsg(`已恢复 ${res.recovered_task_ids.length} 个失败任务`);
+      load();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const onGenerateDelivery = async () => {
+    setError('');
+    try {
+      const res = await generateDeliveryPackage(projectId);
+      setActionMsg(`已生成交付包：${res.zip_path}`);
+      load();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
 
   const onAdvance = async (target?: string) => {
     try {
@@ -188,8 +266,27 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     e.preventDefault();
     if (!taskName.trim()) return;
     try {
-      await createTask(projectId, { name: taskName.trim(), task_type: taskType });
+      const files_scope = taskScope
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const depends_on = taskDeps
+        .split(',')
+        .map((s) => Number(s.trim()))
+        .filter((n) => Number.isInteger(n) && n > 0);
+      await createTask(projectId, {
+        name: taskName.trim(),
+        task_type: taskType,
+        stage: taskStage || undefined,
+        requires_review: taskRequiresReview || undefined,
+        files_scope: files_scope.length > 0 ? files_scope : undefined,
+        depends_on: depends_on.length > 0 ? depends_on : undefined,
+      });
       setTaskName('');
+      setTaskStage('');
+      setTaskScope('');
+      setTaskDeps('');
+      setTaskRequiresReview(false);
       load();
     } catch (err) {
       setError(String(err));
@@ -227,6 +324,23 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   if (!status) return <p>加载中…</p>;
 
   const { project, tasks, task_list, agent_runs, artifacts, recent_events } = status;
+  const recentRuns = status.recent_runs ?? [];
+
+  // 按阶段分组产物（供「按阶段分组」视图）
+  const groupedArtifacts = (() => {
+    const groups = new Map<string, ArtifactItem[]>();
+    for (const a of artifacts) {
+      const key = a.stage || 'unassigned';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(a);
+    }
+    const order = [...STAGES.map((s) => s.key), 'unassigned'];
+    return Array.from(groups.entries()).sort((a, b) => {
+      const ia = order.indexOf(a[0]);
+      const ib = order.indexOf(b[0]);
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+    });
+  })();
 
   // 合并初始事件与实时增量（按 id 去重）
   const merged = new Map<number, EventItem>();
@@ -256,9 +370,26 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
       <section className="panel">
         <div className="panel-header">
           <h3>阶段进度</h3>
-          {stageCheck && (
-            <div className="stage-actions">
-              {stageCheck.is_review_state ? (
+          <div className="stage-actions">
+            {project.status !== 'completed' && project.status !== 'cancelled' && (
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={driving}
+                onClick={onDrive}
+              >
+                {driving ? '执行中…' : '自动执行当前阶段（Mock 闭环）'}
+              </button>
+            )}
+            {tasks.failed > 0 && (
+              <button className="btn btn-secondary btn-sm" onClick={onRecover}>
+                恢复失败任务
+              </button>
+            )}
+            <button className="btn btn-secondary btn-sm" onClick={onGenerateDelivery}>
+              生成交付包
+            </button>
+            {stageCheck && (
+              stageCheck.is_review_state ? (
                 <>
                   <button
                     className="btn btn-primary btn-sm"
@@ -285,17 +416,18 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                 ))
               ) : (
                 <button
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-secondary btn-sm"
                   disabled={!stageCheck.can_advance}
                   onClick={() => onAdvance(stageCheck.target ?? undefined)}
                 >
                   推进到下一阶段
                   {stageCheck.target ? `：${stageLabel(stageCheck.target)}` : ''}
                 </button>
-              )}
-            </div>
-          )}
+              )
+            )}
+          </div>
         </div>
+        {actionMsg && <div className="success" style={{ marginBottom: 10 }}>{actionMsg}</div>}
         <ol className="stepper">
           {STAGES.map((s) => (
             <li key={s.key} className={stageClass(s.key, project.status)}>
@@ -340,6 +472,33 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
         </div>
       </section>
 
+      {metrics && (
+        <section className="panel metrics-bar">
+          <div className="metrics-grid">
+            <div className="metric-item">
+              <span className="metric-label">文档完整率</span>
+              <strong>{Math.round(metrics.doc_completeness_rate * 100)}%</strong>
+            </div>
+            <div className="metric-item">
+              <span className="metric-label">任务完成率</span>
+              <strong>{Math.round(metrics.task_completion_rate * 100)}%</strong>
+            </div>
+            <div className="metric-item">
+              <span className="metric-label">人工介入</span>
+              <strong>{metrics.human_interventions} 次</strong>
+            </div>
+            <div className="metric-item">
+              <span className="metric-label">返工次数</span>
+              <strong>{metrics.rework_count} 次</strong>
+            </div>
+            <div className="metric-item">
+              <span className="metric-label">总 Token</span>
+              <strong>{metrics.total_tokens}</strong>
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="dashboard-grid">
         <div className="dashboard-main">
           {/* 需求输入：文本 + 文档 */}
@@ -374,10 +533,28 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             </div>
           </section>
 
-          {/* 任务：主操作区（限高滚动，点击看详情抽屉） */}
+          {/* 任务：主操作区（列表 / DAG 依赖图切换） */}
           <section className="panel">
             <div className="panel-header">
-              <h3>任务</h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <h3>任务</h3>
+                <div className="segmented">
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${taskView === 'list' ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setTaskView('list')}
+                  >
+                    列表
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${taskView === 'dag' ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setTaskView('dag')}
+                  >
+                    DAG 图
+                  </button>
+                </div>
+              </div>
               <form onSubmit={onCreateTask} className="inline-form">
                 <input
                   value={taskName}
@@ -391,11 +568,47 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
                     </option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setShowTaskAdvanced((v) => !v)}
+                >
+                  {showTaskAdvanced ? '收起' : '高级'}
+                </button>
                 <button type="submit" className="btn btn-primary">添加任务</button>
               </form>
             </div>
+            {showTaskAdvanced && (
+              <div className="artifact-form">
+                <input
+                  value={taskStage}
+                  onChange={(e) => setTaskStage(e.target.value)}
+                  placeholder="所属阶段（如 developing）"
+                />
+                <input
+                  value={taskScope}
+                  onChange={(e) => setTaskScope(e.target.value)}
+                  placeholder="files_scope（逗号分隔，如 src/api/）"
+                />
+                <input
+                  value={taskDeps}
+                  onChange={(e) => setTaskDeps(e.target.value)}
+                  placeholder="前置依赖任务 ID（逗号分隔）"
+                />
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+                  <input
+                    type="checkbox"
+                    checked={taskRequiresReview}
+                    onChange={(e) => setTaskRequiresReview(e.target.checked)}
+                  />
+                  需人工验收
+                </label>
+              </div>
+            )}
             {task_list.length === 0 ? (
-              <p className="muted">暂无任务，用右上角表单添加</p>
+              <p className="muted">暂无任务，用右上角表单添加或点击「自动执行当前阶段」</p>
+            ) : taskView === 'dag' ? (
+              <TaskDagView tasks={task_list} onSelectTask={setSelectedTask} />
             ) : (
               <div className="task-list panel-scroll">
                 {task_list.map((t) => (
@@ -443,10 +656,28 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             )}
           </section>
 
-          {/* 文档与产物：主操作区（限高滚动，点击弹抽屉查看） */}
+          {/* 文档与产物：主操作区（支持全部 / 按阶段分组切换） */}
           <section className="panel">
             <div className="panel-header">
-              <h3>文档与产物</h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <h3>文档与产物</h3>
+                <div className="segmented">
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${artifactView === 'all' ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setArtifactView('all')}
+                  >
+                    全部
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${artifactView === 'grouped' ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setArtifactView('grouped')}
+                  >
+                    按阶段分组
+                  </button>
+                </div>
+              </div>
               <button
                 className="btn btn-secondary btn-sm"
                 onClick={() => setShowArtifactForm((v) => !v)}
@@ -483,6 +714,34 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             )}
             {artifacts.length === 0 ? (
               <p className="muted">暂无产物，点「+ 登记产物」添加</p>
+            ) : artifactView === 'grouped' ? (
+              <div className="panel-scroll artifact-groups">
+                {groupedArtifacts.map(([stageKey, items]) => (
+                  <div key={stageKey} className="artifact-group">
+                    <div className="artifact-group-title">
+                      {stageKey === 'unassigned' ? '未指定阶段' : stageLabel(stageKey)}（{items.length}）
+                    </div>
+                    <div className="artifact-grid">
+                      {items.map((a) => (
+                        <div
+                          key={a.id}
+                          className="artifact-card"
+                          onClick={() => setSelectedArtifact(a)}
+                        >
+                          <div className={`doc-type doc-type-${a.document_type}`}>
+                            {documentTypeLabel(a.document_type)}
+                          </div>
+                          <div className="artifact-name">{a.document_name}</div>
+                          <div className="artifact-path">{a.file_path}</div>
+                          <div className="artifact-time">
+                            登记于 <span className="time-chip">{formatTime(a.created_at)}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : (
               <div className="artifact-grid panel-scroll">
                 {artifacts.map((a) => (
@@ -518,6 +777,36 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             <div className="panel-scroll">
               <EventTimeline events={events.slice(0, RECENT_EVENTS_SHOWN)} />
             </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <h3>Agent 执行记录</h3>
+              <span className="muted" style={{ fontSize: 12 }}>点击查看日志</span>
+            </div>
+            {recentRuns.length === 0 ? (
+              <p className="muted">暂无执行记录</p>
+            ) : (
+              <div className="run-list panel-scroll">
+                {recentRuns.map((r) => (
+                  <div
+                    key={r.id}
+                    className="run-item clickable"
+                    onClick={() => setSelectedRun(r)}
+                  >
+                    <div className="run-item-top">
+                      <span className="mono">#{r.id} · {r.agent_type}</span>
+                      <span className={`task-status task-status-${r.status}`}>{r.status}</span>
+                    </div>
+                    <div className="run-item-meta">
+                      <span>任务 #{r.task_id}</span>
+                      <span>{r.input_tokens + r.output_tokens} tok</span>
+                      <span className="time-chip">{formatTime(r.started_at)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         </aside>
       </div>
@@ -620,6 +909,11 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
               )}
           </div>
         </Drawer>
+      )}
+
+      {/* 悬浮抽屉：Agent 执行日志 */}
+      {selectedRun && (
+        <RunLogDrawer run={selectedRun} onClose={() => setSelectedRun(null)} />
       )}
 
       {/* 悬浮抽屉：全部事件 */}
