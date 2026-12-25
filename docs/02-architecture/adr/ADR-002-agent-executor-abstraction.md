@@ -13,18 +13,19 @@
 
 实现矩阵：
 - `MockExecutor`：V0.1 实现，用于测试和 CI，不依赖网络
-- `CodexCLIExecutor`：待 TBD-04 核实后实现（`codex exec` 的参数、JSON 输出格式、会话恢复）
-- `CodexSDKExecutor`：V0.2+ 评估（SDK 语言、无头登录方式待核实）
+- `CodexAppServerExecutor`：**V1 主执行器**（见 ADR-006）——`codex app-server`（JSON-RPC 2.0 双向协议），支持执行中途审批/追问
+- `CodexCLIExecutor`：降级备用（`codex exec --json`，无中途审批能力）
+- `CodexSDKExecutor`：不采用（见 ADR-006）
 
 ## 未核实项（TBD-04）
 
 以下内容在核实前**不得写死在代码中**：
-1. `codex exec` 的准确参数集合与 `--json` 输出事件格式
-2. ChatGPT Plus 登录态能否被 CLI 无头环境复用
-3. SDK 的语言和绑定方式（Python 后端可能需要 Node 桥接）
-4. 会话创建/恢复/续跑的 API 形态
+1. `codex app-server` 的启动方式、传输协议、初始化与会话方法、事件格式、审批请求字段
+2. ChatGPT Plus 登录态能否被 app-server 复用
+3. 会话创建/恢复/续跑的 API 形态
+4. `codex exec --json` 的参数与输出格式（仅降级备用执行器需要）
 
-核实方式：以官方文档为准实现 CodexCLIExecutor，实现前先写最小冒烟脚本验证输出格式。
+核实方式：以官方文档为准实现 CodexAppServerExecutor，实现前先写最小冒烟脚本验证协议。
 
 ## 后果
 

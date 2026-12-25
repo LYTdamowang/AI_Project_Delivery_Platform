@@ -30,7 +30,7 @@ graph TB
     end
 
     subgraph L3["③ AI Agent 执行层"]
-        AE["AgentExecutor（抽象）<br/>CodexCLIExecutor / MockExecutor"]
+        AE["AgentExecutor（抽象）<br/>CodexAppServerExecutor / CodexCLIExecutor / MockExecutor"]
         SK["Skills<br/>需求分析 · 方案设计 · 开发 · 测试 · 交付"]
     end
 
@@ -131,13 +131,14 @@ graph LR
         AE["AgentExecutor\n（接口）"]
     end
     AE -->|"V0.1 实现"| MOCK["MockExecutor\n（测试用）"]
-    AE -->|"V0.1 CLI 实现\n（待 TBD-04 核实）"| CLI["CodexCLIExecutor\ncodex exec --json ..."]
-    AE -->|"V0.2+ 预留"| SDK["CodexSDKExecutor\n（待官方文档）"]
+    AE -->|"V1 主执行器（ADR-006）\n待 TBD-04 核实"| AS["CodexAppServerExecutor\ncodex app-server（JSON-RPC 2.0 双向）\n支持中途审批/追问"]
+    AE -->|"降级备用\n（无中途审批）"| CLI["CodexCLIExecutor\ncodex exec --json ..."]
+    AE -->|"不采用（ADR-006）"| SDK["CodexSDKExecutor"]
 
     CLI -->|"subprocess + stdout 解析"| CODEX["codex CLI\n（Plus 账号登录态）"]
 ```
 
-**解耦原则**：WorkflowEngine 和 AgentRuntime 只依赖 `AgentExecutor` 接口，不知道底层是 CLI、SDK 还是 Mock。替换执行器不需要改业务代码。
+**解耦原则**：WorkflowEngine 和 AgentRuntime 只依赖 `AgentExecutor` 接口，不知道底层是 app-server、CLI 还是 Mock。替换执行器不需要改业务代码。
 
 ---
 

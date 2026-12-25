@@ -89,4 +89,4 @@
 2. ✅ 阶段验收清单 + 前端推进/通过/打回
 3. ⬜ Skills 体系 + 工作流自动驱动（Mock 可跑通闭环）
 4. ⬜ Agent 日志双层通道（事件 + 日志文件 + SSE 增量）
-5. ⬜ CodexCLIExecutor（TBD-04 核实后接入）
+5. ⬜ CodexAppServerExecutor（V1 主执行器，见 ADR-006；TBD-04 核实后接入；CLI 降级备用）

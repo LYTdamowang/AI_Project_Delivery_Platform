@@ -40,7 +40,7 @@
 
 - Skills 体系 + 工作流自动驱动（Mock 可跑通闭环）
 - Agent 日志双层通道
-- CodexCLIExecutor
+- CodexAppServerExecutor（ADR-006：app-server 路线，含中途审批）
 
 ---
 
@@ -87,3 +87,17 @@
   + 已有产物列表 + 上次打回原因 + 输出要求
 - 调度器 `_prepare_task` 用组装后的提示词作为 `ExecutionContext.prompt`
 - 测试：`tests/test_v05_skills_prompt.py` 4 用例；全量 177/177 通过
+
+### 追加：Codex 接入路线决策 —— 直接采用 app-server（2026-12-25）
+
+用户决定 **V1 直接上 `codex app-server`**（协作分支同步采用）。已更新文档（本次只改文档，不改代码）：
+
+- 新增 `docs/02-architecture/adr/ADR-006-codex-app-server.md`：
+  - V1 主执行器 `CodexAppServerExecutor`（JSON-RPC 2.0 双向协议）：支持执行中途审批（批准/拒绝高风险命令）、
+    回答 AI 追问后**同一次执行继续**（不重跑）
+  - `CodexCLIExecutor` 降级备用；`CodexSDKExecutor` 不采用（TS 为主、无双向审批）
+  - TBD-04 改为 app-server 协议核实项（启动/初始化/会话/事件/审批字段/会话恢复/额度报错）
+- `requirements-spec.md` FR-03：改为「V1 采用 app-server」，新增 **AC-03-4**（中途确认后同一次执行继续）
+- `ADR-002`、`module-interfaces.md`、`architecture-overview.md`、`closed-loop-correction.md`、
+  `coverage-matrix.md`、`open-questions.md`（TBD-04）同步
+

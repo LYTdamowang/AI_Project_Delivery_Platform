@@ -58,7 +58,9 @@ class ExecutionResult:
 class AgentExecutor(Protocol):
     """
     AI 执行引擎接口。
-    实现类：CodexCLIExecutor（TODO TBD-04）、MockExecutor（V0.1 测试用）。
+    实现类：CodexAppServerExecutor（V1 主执行器，ADR-006）、CodexCLIExecutor（降级备用）、MockExecutor（测试用）。
+    注：app-server 的双向审批交互可能需要扩展接口（如 resolve_approval(run_id, decision) 或
+    ExecutionContext 中的 approval_handler）——实现前在此更新。
     """
 
     async def execute(
@@ -80,7 +82,7 @@ class AgentExecutor(Protocol):
     def is_authenticated(self) -> bool:
         """
         检查执行器的认证状态。
-        CodexCLIExecutor：检查 `codex login status`（TODO TBD-04）。
+        CodexAppServerExecutor / CodexCLIExecutor：检查 `codex login status`（TODO TBD-04）。
         MockExecutor：始终返回 True。
         AC-03-3：未认证时调用方需给出明确提示，不得静默降级。
         """
@@ -89,11 +91,12 @@ class AgentExecutor(Protocol):
 
 **实现矩阵**
 
-| 实现类 | V0.1 状态 | 认证方式 | 说明 |
-|--------|-----------|----------|------|
+| 实现类 | 状态 | 认证方式 | 说明 |
+|--------|------|----------|------|
 | `MockExecutor` | ✅ 实现 | 无需认证 | 返回预设结果，用于测试和 CI |
-| `CodexCLIExecutor` | ⬜ 待实现 | `codex login`（Plus 账号）| TODO(TBD-04)：CLI 参数和输出格式待核实 |
-| `CodexSDKExecutor` | ⬜ V0.2+ | SDK | TODO(TBD-04)：SDK 语言和接口待核实 |
+| `CodexAppServerExecutor` | ⬜ 待实现（V1 主）| `codex login`（Plus 账号）| ADR-006：JSON-RPC 2.0 双向，支持中途审批/追问；协议细节 TODO(TBD-04) |
+| `CodexCLIExecutor` | ⬜ 降级备用 | `codex login`（Plus 账号）| `codex exec --json`，无中途审批能力 |
+| `CodexSDKExecutor` | ❌ 不采用 | — | 见 ADR-006 |
 
 ---
 

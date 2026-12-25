@@ -5,7 +5,7 @@
 | OPEN-01 | 公司模板库的形式：Git 仓库 / 本地文件夹 / 组件库与脚手架 / 是否已有分类和说明 | FR-04 模板匹配、项目初始化 | TemplateSource 接口 + 本地目录实现占位 | 待用户提供（下周） |
 | OPEN-02 | AI 行为约束文档的形式：Markdown / 手动 Prompt / 全局或项目 AGENTS.md | FR-04 Policy Manager | PolicySource 接口，先按五层规则加载 assets/rules 下的 Markdown | 待用户提供（下周） |
 | OPEN-03 | Codex 使用规范，以及是否允许自动化程序访问项目目录、执行终端命令、运行测试、操作浏览器；需要脱敏的项目实例 | FR-03 执行器、沙箱与审批策略 | AgentExecutor 抽象 + 可配置的 sandbox / approval 策略 | 待用户提供（下周） |
-| TBD-04 | Codex SDK / codex exec 的实际参数、输出事件格式、会话恢复方式；ChatGPT Plus 登录态能否被 SDK / codex exec 复用、无头环境的登录方式；Plus 用量上限的具体数值、触达上限时的报错/事件格式；官方 SDK 的语言（Python 后端走 codex exec --json 还是 Node 桥接） | FR-03 执行器实现 | 进入 V0.1 编码前，按当时官方文档核实，并写入 ADR | 技术核实项（我方） |
+| TBD-04 | **已定路线（ADR-006）：V1 采用 `codex app-server`（JSON-RPC 2.0 双向）**。待核实：app-server 启动方式与传输协议、初始化/会话/发消息/事件方法名与字段、审批请求与应答格式、`codex login` 登录态能否被 app-server 复用、会话恢复方式、额度/限流报错格式 | FR-03 执行器实现 | 按官方文档核实后写入 ADR-006；实现前先写最小冒烟脚本 | 技术核实项（我方） |
 | OPEN-04 | GitHub 仓库地址和账号/组织；认证方式（gh CLI / PAT）；仓库可见性；公司项目代码是否允许推送到 GitHub（与「公司内部资料不得外泄」的关系）；平台自身仓库和受管项目仓库是否分开 | FR-11 GitHub 集成 | GitProvider 接口，先实现 GitHub | 已确认（2026-12-24），见下方记录 |
 
 ## 已确认事项记录

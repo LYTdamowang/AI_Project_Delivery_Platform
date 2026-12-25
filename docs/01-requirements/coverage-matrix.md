@@ -38,7 +38,7 @@
 
 | 条目 | 状态 | 实现 | 测试 |
 |------|------|------|------|
-| 通过程序化接口调用 Codex（codex exec / SDK） | ❌ | 仅 MockExecutor；CodexCLIExecutor 待 TBD-04 | — |
+| 通过程序化接口调用 Codex | ❌ | 仅 MockExecutor；**决策（ADR-006）：V1 采用 `codex app-server`（JSON-RPC 2.0 双向）**，待实现（TBD-04 核实协议）| — |
 | ChatGPT Plus 账号驱动 | ◐ | 设置页 + check_cli_status；执行器未接 | test_v04_codex_settings |
 | 额度触达 QUOTA_HIT 等待 | ✅ | scheduler | test_v02_scheduler |
 | AC-03-3 未登录明确提示 | ◐ | 设置页显示；执行器未接 | test_v04_codex_settings |
@@ -48,7 +48,7 @@
 | AgentRun 记录（状态/日志/会话/Token/耗时/失败原因）| ◐ | 记录状态/Token/时间；日志/会话未接真实执行器 | test_v01_api |
 | 多个写入型 Agent 并行：Worktree 隔离 | ✅ | scheduler._prepare_task + WorktreeManager | test_v05_scope_and_worktree |
 | 合并后执行集成测试 | ❌ | 有合并（finalize_task_worktree），合并后无集成测试 | — |
-| 沙箱与审批 | ◐ | codex_sandbox_mode 配置项；未接真实执行器 | — |
+| 沙箱与审批 | ◐ | codex_sandbox_mode 配置项；**中途审批由 app-server 支持（ADR-006，待实现）** | — |
 | AC-03-1 同一 Task 3 次执行 → 3 条 AgentRun | ✅ | /agents | test_ac_03_1 |
 | AC-03-2 关闭前端不影响执行 | ◐ | 后端独立运行；无专项测试 | — |
 
@@ -117,7 +117,7 @@
 | 执行历史 | ◐ | 事件可回放；AgentRun 历史无 UI | — |
 | 模板中心 / 规则中心 / Agent 监控 | ❌ | 未实现 | — |
 | 暂停 / 恢复 / 终止 / 打回重跑 | ✅ | pause/resume/cancel/reject | test_v04_realtime、test_v05_task_model |
-| 审批高风险操作 | ❌ | 未实现 | — |
+| 审批高风险操作 | ❌ | 未实现（计划：app-server 审批请求 → 前端弹窗批准/拒绝，ADR-006）| — |
 | 人工确认代码差异 | ◐ | PR review API；无 UI | test_v02_pr_flow |
 | 从失败节点恢复工作流 | ❌ | 未实现 | — |
 | 日志脱敏 | ❌ | 未实现 | — |
@@ -162,6 +162,6 @@
 
 1. 当前修正批次（GAP-05）：任务级模型 ✅、需求输入 ✅、阶段验收 ✅、并行策略 ✅、Worktree 隔离 ✅、files_scope 硬校验 ✅
 2. 下一批（不依赖 Codex）：**Skills 体系 + 工作流自动驱动（Mock）**、DAG 图、产物按阶段分组、日志双层通道、阶段派生显示
-3. 依赖 Codex（TBD-04）：CodexCLIExecutor、沙箱/审批、真实日志
+3. 依赖 Codex（TBD-04，**ADR-006 app-server 路线**）：`CodexAppServerExecutor`（含中途审批/追问）、审批 UI、真实日志
 4. 依赖公司资料（OPEN-01/02）：模板库、Policy Manager
 5. 收尾：自动修复闭环、Playwright 截图、交付包、需求覆盖矩阵（受管项目）、效果评估、断点恢复
