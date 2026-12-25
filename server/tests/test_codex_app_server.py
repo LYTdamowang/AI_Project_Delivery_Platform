@@ -29,6 +29,10 @@ from services.scheduler import Scheduler
 _MOCK_APP_SERVER = textwrap.dedent(r'''
 import json, sys, time
 
+# 执行器以 UTF-8 写 stdin/stdout；Windows 下子进程默认按本地编码（GBK）解码会乱码
+sys.stdin.reconfigure(encoding="utf-8")
+sys.stdout.reconfigure(encoding="utf-8")
+
 def send(obj):
     sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
     sys.stdout.flush()
