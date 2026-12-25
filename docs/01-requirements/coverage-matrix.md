@@ -38,17 +38,17 @@
 
 | 条目 | 状态 | 实现 | 测试 |
 |------|------|------|------|
-| 通过程序化接口调用 Codex（codex exec / SDK） | ◐ | 已按决策统一切换为 `CodexAppServerExecutor`（`codex app-server` 双向 JSON-RPC 2.0，停用 `cli`/`sdk`）；真实 stdio 协议测试已通过，待本机安装 CLI 实测 | test_codex_app_server |
+| 通过程序化接口调用 Codex（app-server） | ◐ | 已按决策统一切换为 `CodexAppServerExecutor`（`codex app-server` 双向 JSON-RPC 2.0，停用 `cli`/`sdk`）；真实 stdio 协议测试已通过，待本机安装 CLI 实测 | test_codex_app_server |
 | ChatGPT Plus 账号驱动 | ◐ | 设置页 + `check_cli_status` + `POST /settings/codex/test` + `GET /settings/codex/quota` 额度看板；待本机安装 CLI 登录实测 | test_v04_codex_settings、test_codex_app_server |
 | 额度触达 QUOTA_HIT 等待 | ✅ | scheduler | test_v02_scheduler |
-| AC-03-3 未登录明确提示 | ✅ | `CodexCLIExecutor` 与设置页均明确提示安装/登录命令 | test_v04_codex_settings、test_bugfix_security_concurrency_codex |
+| AC-03-3 未登录明确提示 | ✅ | `CodexAppServerExecutor` 与设置页均明确提示安装/登录命令 | test_v04_codex_settings、test_bugfix_security_concurrency_codex |
 | AgentExecutor 抽象 | ✅ | core/interfaces.py、executors/ | test_v01_workspace |
 | Agent 角色 / Skills 形式复用 | ✅ | `assets/skills/` 7 个 SKILL.md + `services/workflow_driver.py`（工作流自动驱动，Mock 闭环已跑通）| test_v05_skills_prompt、test_v10_driver_and_logs |
 | 提示词由平台组装（Skill + 任务信息 + AGENTS.md + 已有产物 + 打回原因）| ✅ | services/prompt_builder.py → 调度器传入 ExecutionContext.prompt | test_v05_skills_prompt |
 | AgentRun 记录（状态/日志/会话/Token/耗时/失败原因）| ◐ | 记录状态/Token/时间 + `runs/<run_id>.jsonl` 原始日志；真实 Codex 会话待 TBD-04 | test_v01_api、test_v10_driver_and_logs |
 | 多个写入型 Agent 并行：Worktree 隔离 | ✅ | scheduler._prepare_task + WorktreeManager | test_v05_scope_and_worktree |
 | 合并后执行集成测试 | ❌ | 有合并（finalize_task_worktree），合并后无集成测试 | — |
-| 沙箱与审批 | ◐ | codex_sandbox_mode 配置项；未接真实执行器 | — |
+| 沙箱与审批 | ✅ | codex_sandbox_mode 配置 + app-server 双向审批（ApprovalBroker / `/approvals`）| test_codex_app_server |
 | AC-03-1 同一 Task 3 次执行 → 3 条 AgentRun | ✅ | /agents | test_ac_03_1 |
 | AC-03-2 关闭前端不影响执行 | ◐ | 后端独立运行；无专项测试 | — |
 

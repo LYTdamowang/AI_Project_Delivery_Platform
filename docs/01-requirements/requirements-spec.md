@@ -44,8 +44,9 @@
 
 ### FR-03 AI Agent 执行中心
 
-- 通过受支持的程序化接口调用 Codex（codex exec / Codex SDK；V2 视需要评估 app-server），不依赖桌面端 App 保持打开。
-- 认证：V0.x 优先支持 ChatGPT Plus 账号驱动。用户在本机执行 `codex login` 用 ChatGPT 账号登录，平台通过 codex CLI / SDK 复用该登录态，不需要 OpenAI API Key。API Key 方式作为可选后备保留在执行器配置中。平台不读取、不复制、不记录 Codex 的登录凭据文件。
+- 通过受支持的程序化接口调用 Codex：**V1 正式采用 `codex app-server`（常驻 JSON-RPC 2.0 双向协议）作为唯一 Codex 执行引擎**（不使用 `codex exec` CLI 与 Codex SDK，见 ADR-002）——支持流式事件、会话创建/恢复、中途中断、高风险操作双向审批与实时额度查询；不依赖桌面端 App 保持打开。
+- AC-03-4：执行中途遇到需要人工确认的操作（高风险命令审批 / AI 追问）时，任务进入等待确认状态并推送到前端，用户批准/拒绝/回答后**同一次执行继续**（不重跑任务）。
+- 认证：V0.x 优先支持 ChatGPT Plus 账号驱动。用户在本机执行 `codex login` 用 ChatGPT 账号登录，平台通过 codex app-server 复用该登录态，不需要 OpenAI API Key。API Key 方式作为可选后备保留在执行器配置中。平台不读取、不复制、不记录 Codex 的登录凭据文件。
 - 额度：Plus 账号受订阅用量上限约束，不按 Token 计费。FR-02 的全局资源调度以 Plus 用量上限为约束，默认低并发（并行 Agent Run 数可配置，默认 1）。触达上限时任务进入等待状态并提示用户，不当作执行失败去重试。
 - AC-03-3：Codex 未登录或登录失效时，执行器给出明确提示（引导执行 `codex login`），不静默改用 API Key。
 - 提供执行器抽象，可替换模型或执行引擎。
