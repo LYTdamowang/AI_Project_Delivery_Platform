@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from core.config import settings
 from core.database import init_db, SessionLocal
 from api import router as api_router
+from api.stream import reset_stream_shutdown, signal_stream_shutdown
 from executors import shutdown_shared_app_server
 from services.codex_settings import CodexSettingsService
 from services.recovery import recover_interrupted_runs
@@ -28,6 +29,7 @@ async def lifespan(app: FastAPI):
     print(f"配置加载: {settings.env}")
 
     # 建表（幂等）并创建数据目录
+    reset_stream_shutdown()
     if settings.database_url.startswith("sqlite"):
         db_path = settings.database_url.removeprefix("sqlite:///")
         os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
@@ -43,7 +45,8 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # 关闭时优雅停止共享的 codex app-server 子进程
+    # 关闭时先通知 SSE/WS 退出（防 uvicorn --reload 挂死），再停止共享 app-server 子进程
+    signal_stream_shutdown()
     await shutdown_shared_app_server()
     print("AI Project Delivery Platform 服务关闭")
 

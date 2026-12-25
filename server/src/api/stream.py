@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 
 from core.database import get_db
@@ -21,6 +21,29 @@ from models.database import Event
 router = APIRouter()
 
 _POLL_INTERVAL = 0.5  # 秒
+_SHUTTING_DOWN = False
+
+
+def reset_stream_shutdown() -> None:
+    """服务启动时重置 SSE/WS 关闭标记。"""
+    global _SHUTTING_DOWN
+    _SHUTTING_DOWN = False
+
+
+def signal_stream_shutdown() -> None:
+    """通知所有活跃 SSE/WS 连接立即退出，避免 uvicorn --reload 挂死。"""
+    global _SHUTTING_DOWN
+    _SHUTTING_DOWN = True
+
+
+async def _sleep_or_shutdown(seconds: float) -> None:
+    """短步长休眠，确保服务关闭时 0.2s 内响应退出。"""
+    deadline = asyncio.get_running_loop().time() + seconds
+    while not _SHUTTING_DOWN:
+        remain = deadline - asyncio.get_running_loop().time()
+        if remain <= 0:
+            return
+        await asyncio.sleep(min(0.2, remain))
 
 
 def _event_dict(e: Event) -> dict:
@@ -85,16 +108,18 @@ async def ws_events(
     watcher = asyncio.create_task(_watch_disconnect())
     last_id = after_id
     try:
-        while not stop.is_set():
+        while not stop.is_set() and not _SHUTTING_DOWN:
             payloads = await asyncio.to_thread(_fetch_new_events_short, db_provider, project_id, last_id)
             for payload in payloads:
                 last_id = payload["id"]
                 await ws.send_json(payload)
+            if _SHUTTING_DOWN:
+                break
             try:
-                await asyncio.wait_for(stop.wait(), timeout=_POLL_INTERVAL)
+                await asyncio.wait_for(stop.wait(), timeout=min(_POLL_INTERVAL, 0.25))
             except asyncio.TimeoutError:
                 pass
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, asyncio.CancelledError):
         pass
     finally:
         watcher.cancel()
@@ -102,6 +127,7 @@ async def ws_events(
 
 @router.get("/stream/events")
 async def sse_events(
+    request: Request,
     project_id: int,
     after_id: int = 0,
     once: bool = False,
@@ -114,16 +140,23 @@ async def sse_events(
 
     async def generator():
         last_id = after_id
-        while True:
-            payloads = await asyncio.to_thread(_fetch_new_events_short, db_provider, project_id, last_id)
-            for p in payloads:
-                last_id = p["id"]
-                yield f"id: {p['id']}\ndata: {json.dumps(p, ensure_ascii=False)}\n\n"
-            if once:
-                return
-            if not payloads:
-                yield ": keepalive\n\n"
-            await asyncio.sleep(1.0)
+        try:
+            while not _SHUTTING_DOWN:
+                if not once and await request.is_disconnected():
+                    return
+                payloads = await asyncio.to_thread(
+                    _fetch_new_events_short, db_provider, project_id, last_id
+                )
+                for p in payloads:
+                    last_id = p["id"]
+                    yield f"id: {p['id']}\ndata: {json.dumps(p, ensure_ascii=False)}\n\n"
+                if once:
+                    return
+                if not payloads:
+                    yield ": keepalive\n\n"
+                await _sleep_or_shutdown(1.0)
+        except asyncio.CancelledError:
+            return
 
     return StreamingResponse(
         generator(),

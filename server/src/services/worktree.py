@@ -11,11 +11,24 @@ Worktree 目录默认位于 <workspaces_root>/.worktrees/<repo>_task_<id>，
 
 from __future__ import annotations
 
+import os
+import shutil
+import stat
 import subprocess
+import time
 from pathlib import Path
 from typing import Callable
 
 Runner = Callable[..., subprocess.CompletedProcess]
+
+
+def _force_remove_readonly(func, path, _exc) -> None:
+    """Windows 下清除只读属性后重试删除（常见于 .git 元数据文件）。"""
+    try:
+        os.chmod(path, stat.S_IWRITE)
+    except OSError:
+        pass
+    func(path)
 
 
 class WorktreeError(RuntimeError):
@@ -71,14 +84,35 @@ class WorktreeManager:
 
     # ─── 操作 ───────────────────────────────────────────────────────────────
 
+    @staticmethod
+    def is_valid_worktree(path: Path) -> bool:
+        """判断目录是否为有效的 Git Worktree（必须含 .git 文件或目录）。"""
+        return path.is_dir() and (path / ".git").exists()
+
     def create(self, task_id: int, branch: str | None = None, base_ref: str = "HEAD") -> Path:
-        """为任务创建独立 Worktree（新分支）。已存在时直接返回已有路径（幂等）。"""
+        """为任务创建独立 Worktree（新分支）。
+
+        若目录已存在且为有效 Worktree 则幂等返回；若为不含 `.git` 的僵尸残留目录
+        （例如此前 Windows 下 remove 报 Permission denied 后留下的空目录），先清理再重建，
+        避免后续 `git status` 向上穿透到平台主仓库。
+        """
         path = self.worktree_path(task_id)
-        if path.exists():
+        if self.is_valid_worktree(path):
             return path
+        if path.exists():
+            try:
+                shutil.rmtree(path, onerror=_force_remove_readonly)
+            except OSError:
+                from executors.codex_app_server import recycle_shared_app_server_if_idle_sync
+                recycle_shared_app_server_if_idle_sync()
+                try:
+                    shutil.rmtree(path, onerror=_force_remove_readonly)
+                except OSError as exc:
+                    raise WorktreeError(f"清理残留无效 worktree 目录失败: {exc}") from exc
+            self._git("worktree", "prune")
         branch = branch or self.branch_name(task_id)
         path.parent.mkdir(parents=True, exist_ok=True)
-        cp = self._git("worktree", "add", "-b", branch, str(path), base_ref)
+        cp = self._git("worktree", "add", "-B", branch, str(path), base_ref)
         if cp.returncode != 0:
             raise WorktreeError(f"创建 worktree 失败: {cp.stderr.strip() or cp.stdout.strip()}")
         return path
@@ -98,9 +132,24 @@ class WorktreeManager:
         """移除任务 Worktree；可选同时删除任务分支。"""
         path = self.worktree_path(task_id)
         if path.exists():
-            cp = self._git("worktree", "remove", "--force", str(path))
-            if cp.returncode != 0:
-                raise WorktreeError(f"移除 worktree 失败: {cp.stderr.strip() or cp.stdout.strip()}")
+            last_err = ""
+            removed = False
+            for attempt in range(3):
+                cp = self._git("worktree", "remove", "--force", str(path))
+                if cp.returncode == 0:
+                    removed = True
+                    break
+                last_err = cp.stderr.strip() or cp.stdout.strip()
+                if attempt < 2:
+                    time.sleep(0.25)
+            if not removed and path.exists():
+                # 兜底清理（处理 Windows 只读文件残留）
+                try:
+                    shutil.rmtree(path, onerror=_force_remove_readonly)
+                except OSError as exc:
+                    last_err = last_err or str(exc)
+            if path.exists():
+                raise WorktreeError(f"移除 worktree 失败: {last_err}")
         if delete_branch:
             cp = self._git("branch", "-D", self.branch_name(task_id))
             if cp.returncode != 0 and "not found" not in (cp.stderr or "").lower():

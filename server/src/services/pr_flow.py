@@ -11,6 +11,7 @@ TaskDeliveryFlow — GitHub 分支 + PR 任务交付流程（V0.2-05，FR-11）
 from __future__ import annotations
 
 import copy
+import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,6 +44,8 @@ class TaskDeliveryResult:
 
 
 def _git(path: Path, *args: str) -> subprocess.CompletedProcess:
+    env = os.environ.copy()
+    env["GIT_CEILING_DIRECTORIES"] = str(path.resolve().parent)
     try:
         return subprocess.run(
             ["git", "-C", str(path), *args],
@@ -51,6 +54,7 @@ def _git(path: Path, *args: str) -> subprocess.CompletedProcess:
             encoding="utf-8",
             errors="replace",
             timeout=60,
+            env=env,
         )
     except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
         raise PRFlowError(f"git 命令执行失败: {exc}") from exc
@@ -58,6 +62,8 @@ def _git(path: Path, *args: str) -> subprocess.CompletedProcess:
 
 def commit_all(path: Path, message: str) -> bool:
     """提交 path 下全部改动；无改动时返回 False。"""
+    if not (path / ".git").exists():
+        raise PRFlowError(f"目录不是有效的 Git 仓库或 Worktree: {path}")
     status = _git(path, "status", "--porcelain")
     if status.returncode != 0:
         raise PRFlowError(f"git status 失败: {status.stderr.strip() or status.stdout.strip()}")

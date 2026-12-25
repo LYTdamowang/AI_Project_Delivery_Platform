@@ -29,7 +29,10 @@
 | `task.accepted` | 任务验收通过 | info | task |
 | `task.rejected` | 任务被打回重做（details.reason）| warning | task |
 | `task.scope_violation` | 任务改动超出 files_scope（details.out_of_scope）| error | task |
-| `task.merge_conflict` | 任务改动合并回主工作区失败 | warning | task |
+| `task.merge_conflict` | 任务改动合并回主工作区失败 | error | task |
+| `worktree.cleanup_deferred` | 任务已成功合并，但 Windows 下 Worktree 目录暂被占用、已延后清理 | warning | task |
+| `workflow.error` | 后台自动编排执行出现未捕获异常 | error | project |
+| `workflow.idle` | 后台自动编排已退出/暂停，等待下一步操作 | info | project |
 
 ### 1.2 Agent 执行事件
 

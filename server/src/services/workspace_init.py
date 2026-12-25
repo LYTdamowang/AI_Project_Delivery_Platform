@@ -27,6 +27,31 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_WORKSPACES_ROOT = _REPO_ROOT / "workspaces"
 _DEFAULT_TEMPLATES_DIR = _REPO_ROOT / "assets" / "templates" / "delivery-workflow"
 
+_DEFAULT_GITIGNORE = """# Python 缓存与虚拟环境
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.pytest-tmp/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+.venv/
+venv/
+
+# Node 依赖
+node_modules/
+
+# 平台运行日志与系统临时文件
+runs/
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+"""
+
 
 def slugify(name: str) -> str:
     """把项目名转为目录用 slug：仅保留 ASCII 字母数字，其余替换为下划线。
@@ -99,6 +124,11 @@ class WorkspaceInitService:
                 .replace("{{current_phase}}", "00 项目初始化")
             )
             status_path.write_text(status_content, encoding="utf-8")
+
+        # .gitignore：默认屏蔽运行时缓存/临时目录，避免污染 Git 历史与触发范围越界误报
+        gitignore_path = workspace / ".gitignore"
+        if not gitignore_path.exists():
+            gitignore_path.write_text(_DEFAULT_GITIGNORE, encoding="utf-8")
 
         git_initialized = self._git_init(workspace)
 

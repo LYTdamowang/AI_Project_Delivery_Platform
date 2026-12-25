@@ -15,17 +15,22 @@ WorkflowDriver — 工作流自动驱动与 tasks.json 计划导入（GAP-05 核
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session
 
+from core.config import settings
+from core.database import SessionLocal
 from core.interfaces import AgentExecutor
+from executors import ArtifactProducingMockExecutor, get_executor
 from models.database import Event, Project, Task
-from services.scheduler import Scheduler
+from services.scheduler import Scheduler, cancel_task_active_runs
 from services.workflow_engine import GateCheckFailed, InvalidTransitionError, WorkflowEngine
 from services.workspace_sync import sync_artifacts
+from utils.redact import redact_data, redact_text
 from workflow.state_machine import REVIEW_STATES, forward_states
 
 
@@ -89,6 +94,7 @@ def import_tasks_from_plan(
     db: Session,
     project: Project,
     plan_rel_path: str = "docs/plan/tasks.json",
+    force_review: bool = False,
 ) -> list[Task]:
     """从工作区读取 tasks.json 并按拓扑序幂等创建 Task，返回本次新创建的任务列表。"""
     root = Path(project.project_path or "")
@@ -123,7 +129,7 @@ def import_tasks_from_plan(
             depends_on=dep_ids,
             config={"plan_key": key, "plan_source": plan_rel_path},
             stage=stage,
-            requires_review=bool(item.get("requires_review", False)),
+            requires_review=True if force_review else bool(item.get("requires_review", False)),
             files_scope=files_scope,
             acceptance=acceptance,
         )
@@ -149,9 +155,19 @@ def import_tasks_from_plan(
 class WorkflowDriver:
     """工作流自动驱动器：串联阶段任务规划 → 调度执行 → 产物同步 → 门禁推进。"""
 
-    def __init__(self, db: Session, executor: AgentExecutor) -> None:
+    def __init__(
+        self,
+        db: Session,
+        executor: AgentExecutor,
+        require_task_review: bool | None = None,
+    ) -> None:
         self.db = db
         self.executor = executor
+        if require_task_review is None:
+            from executors.codex_app_server import CodexAppServerExecutor
+            self.require_task_review = isinstance(executor, CodexAppServerExecutor)
+        else:
+            self.require_task_review = bool(require_task_review)
 
     def _create_task(
         self,
@@ -169,6 +185,7 @@ class WorkflowDriver:
             name=name,
             task_type=task_type,
             stage=stage,
+            requires_review=self.require_task_review,
             files_scope=files_scope,
             acceptance=acceptance,
             depends_on=depends_on or [],
@@ -230,7 +247,14 @@ class WorkflowDriver:
             ws = Path(project.project_path or "")
             plan_file = ws / "docs" / "plan" / "tasks.json"
             if plan_file.is_file():
-                created.extend(import_tasks_from_plan(self.db, project, "docs/plan/tasks.json"))
+                created.extend(
+                    import_tasks_from_plan(
+                        self.db,
+                        project,
+                        "docs/plan/tasks.json",
+                        force_review=self.require_task_review,
+                    )
+                )
             # 确保存在产出 docs/design/ 的任务，以满足 developing → testing 门禁
             has_design_task = any(
                 any(s.rstrip("/") == "docs/design" for s in (t.files_scope or []))
@@ -322,8 +346,33 @@ class WorkflowDriver:
                     "started_task_ids": [],
                     "advanced": False,
                     "awaiting_review": False,
+                    "awaiting_task_review": False,
+                    "review_task_ids": [],
                     "stage_check": self._stage_check_payload(engine, project),
                 }
+
+        # 硬性步步评审闸门：已有待评审小任务时直接暂停，绝不派发下一个小任务或推进阶段
+        existing_review_ids = [
+            t.id
+            for t in (
+                self.db.query(Task)
+                .filter(Task.project_id == project.id, Task.status == "review")
+                .order_by(Task.id)
+                .all()
+            )
+        ]
+        if existing_review_ids:
+            return {
+                "project_id": project.id,
+                "status": project.status,
+                "created_task_ids": [],
+                "started_task_ids": [],
+                "advanced": advanced,
+                "awaiting_review": False,
+                "awaiting_task_review": True,
+                "review_task_ids": existing_review_ids,
+                "stage_check": self._stage_check_payload(engine, project),
+            }
 
         if project.status in REVIEW_STATES:
             return {
@@ -333,6 +382,8 @@ class WorkflowDriver:
                 "started_task_ids": [],
                 "advanced": advanced,
                 "awaiting_review": True,
+                "awaiting_task_review": False,
+                "review_task_ids": [],
                 "stage_check": self._stage_check_payload(engine, project),
             }
 
@@ -344,6 +395,29 @@ class WorkflowDriver:
         if project.project_path and Path(project.project_path).is_dir():
             sync_artifacts(self.db, project)
             self.db.commit()
+
+        # 执行完成后若出现待评审小任务，立刻暂停推送用户评审，不越级推进阶段
+        review_task_ids = [
+            t.id
+            for t in (
+                self.db.query(Task)
+                .filter(Task.project_id == project.id, Task.status == "review")
+                .order_by(Task.id)
+                .all()
+            )
+        ]
+        if review_task_ids:
+            return {
+                "project_id": project.id,
+                "status": project.status,
+                "created_task_ids": [t.id for t in created_tasks],
+                "started_task_ids": started_ids,
+                "advanced": advanced,
+                "awaiting_review": False,
+                "awaiting_task_review": True,
+                "review_task_ids": review_task_ids,
+                "stage_check": self._stage_check_payload(engine, project),
+            }
 
         # 若本阶段非取消任务全部完成，且满足门禁，则自动推进到下一阶段
         stage_tasks = (
@@ -384,5 +458,112 @@ class WorkflowDriver:
             "started_task_ids": started_ids,
             "advanced": advanced,
             "awaiting_review": project.status in REVIEW_STATES,
+            "awaiting_task_review": False,
+            "review_task_ids": [],
             "stage_check": self._stage_check_payload(engine, project),
         }
+
+
+# ─── 后台非阻塞自动编排驱动管理 ────────────────────────────────────────────────
+
+_ACTIVE_DRIVERS: dict[int, asyncio.Task[None]] = {}
+
+
+def is_project_driving(project_id: int) -> bool:
+    """判断指定项目是否正在后台自动编排执行。"""
+    task = _ACTIVE_DRIVERS.get(project_id)
+    return task is not None and not task.done()
+
+
+async def _background_drive_loop(project_id: int, use_mock: bool = False) -> None:
+    """后台循环驱动项目执行一步，遇小任务待评审/阶段待评审/终态/无进展即暂停退出。"""
+    max_steps = 50
+    try:
+        executor = ArtifactProducingMockExecutor() if use_mock else get_executor(settings.codex_executor)
+        for _ in range(max_steps):
+            with SessionLocal() as db:
+                res = await WorkflowDriver(db, executor).drive_step(project_id)
+            if res.get("status") in ("completed", "cancelled"):
+                break
+            if res.get("awaiting_task_review") or res.get("awaiting_review"):
+                break
+            made_progress = bool(
+                res.get("started_task_ids")
+                or res.get("created_task_ids")
+                or res.get("advanced")
+            )
+            if not made_progress:
+                break
+            await asyncio.sleep(0.05)
+    except asyncio.CancelledError:
+        pass
+    except Exception as exc:  # noqa: BLE001 — 记录错误事件并安全退出后台任务
+        try:
+            with SessionLocal() as db:
+                db.add(Event(
+                    project_id=project_id,
+                    event_type="workflow.error",
+                    severity="error",
+                    message=redact_text(f"自动编排执行异常: {exc}"),
+                    details=redact_data({"error": str(exc)}),
+                    context={},
+                ))
+                db.commit()
+        except Exception:  # noqa: BLE001
+            pass
+    finally:
+        current = asyncio.current_task()
+        if _ACTIVE_DRIVERS.get(project_id) is current:
+            _ACTIVE_DRIVERS.pop(project_id, None)
+        # 通知前端后台驱动已退出（此时 driver_running 必然已是 False）
+        try:
+            with SessionLocal() as db:
+                if db.get(Project, project_id) is not None:
+                    db.add(Event(
+                        project_id=project_id,
+                        event_type="workflow.idle",
+                        severity="info",
+                        message="后台编排已暂停，等待下一步操作",
+                        details={},
+                        context={},
+                    ))
+                    db.commit()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def start_background_drive(project_id: int, use_mock: bool = False) -> bool:
+    """在当前事件循环启动项目后台自动编排任务（幂等，不阻塞 HTTP 响应）。"""
+    if is_project_driving(project_id):
+        return False
+    loop = asyncio.get_running_loop()
+    task = loop.create_task(
+        _background_drive_loop(project_id, use_mock=use_mock),
+        name=f"workflow-drive-{project_id}",
+    )
+    _ACTIVE_DRIVERS[project_id] = task
+    return True
+
+
+async def stop_background_drive(project_id: int) -> bool:
+    """停止指定项目的后台自动编排，并尝试中断该项目当前运行中的任务。"""
+    stopped = False
+    task = _ACTIVE_DRIVERS.pop(project_id, None)
+    if task is not None and not task.done():
+        task.cancel()
+        stopped = True
+        try:
+            await task
+        except (asyncio.CancelledError, Exception):  # noqa: BLE001
+            pass
+
+    with SessionLocal() as db:
+        running_tasks = (
+            db.query(Task)
+            .filter(Task.project_id == project_id, Task.status == "running")
+            .all()
+        )
+        for t in running_tasks:
+            await cancel_task_active_runs(db, t.id)
+            stopped = True
+    return stopped

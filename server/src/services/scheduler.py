@@ -13,7 +13,9 @@ Scheduler — 任务 DAG 调度器（V0.2，FR-02 / docs/02-architecture/workflo
 from __future__ import annotations
 
 import asyncio
+import os
 import subprocess
+import threading
 from datetime import datetime, UTC
 from pathlib import Path
 
@@ -25,9 +27,16 @@ from core.interfaces import AgentExecutor, ExecutionContext, ExecutionResult, Ex
 from models.database import AgentRun, Event, Project, Task
 from services.pr_flow import PRFlowError, commit_all
 from services.prompt_builder import build_task_prompt
+from services.requirement_input import commit_requirement_paths
 from services.run_logger import append_run_log
 from services.worktree import WorktreeError, WorktreeManager
 from utils.redact import redact_data, redact_text
+
+
+def _is_codex_executor(executor: AgentExecutor) -> bool:
+    """判断是否为真实 Codex 执行器（硬性执行小任务步步评审规则）。"""
+    from executors.codex_app_server import CodexAppServerExecutor
+    return isinstance(executor, CodexAppServerExecutor)
 
 # task_type → agent_type 映射
 TASK_TYPE_AGENT_MAP: dict[str, str] = {
@@ -55,12 +64,97 @@ def ready_tasks(db: Session, project_id: int) -> list[Task]:
     return ready
 
 
-def _git_changed_files(path: Path) -> list[str]:
-    """列出 worktree 中已改动（含未跟踪）的文件（相对路径）"""
+_IGNORABLE_CACHE_PARTS = {
+    "__pycache__",
+    ".pytest_cache",
+    ".pytest-tmp",
+    ".mypy_cache",
+    ".ruff_cache",
+    "htmlcov",
+    "node_modules",
+    ".venv",
+    "runs",
+}
+_IGNORABLE_CACHE_SUFFIXES = (".pyc", ".pyo", ".pyd", ".tmp")
+_IGNORABLE_CACHE_FILENAMES = {".coverage", ".ds_store", "thumbs.db"}
+
+
+def is_ignorable_cache_path(rel_path: str) -> bool:
+    """判断路径是否为运行时生成的缓存/临时文件（不应触发范围越界或提交入库）。"""
+    norm = _normalize_scope_path(rel_path)
+    if not norm:
+        return False
+    parts = [p.lower() for p in norm.split("/") if p]
+    for p in parts:
+        if p in _IGNORABLE_CACHE_PARTS or p.endswith(".egg-info"):
+            return True
+    name = parts[-1] if parts else ""
+    if name in _IGNORABLE_CACHE_FILENAMES:
+        return True
+    return name.endswith(_IGNORABLE_CACHE_SUFFIXES)
+
+
+def _purge_untracked_cache_files(wt: Path) -> None:
+    """清理 Worktree 中的未跟踪缓存文件，并对已跟踪被改写的缓存文件尝试还原。"""
+    if not wt.is_dir() or not (wt / ".git").exists():
+        return
+    env = os.environ.copy()
+    env["GIT_CEILING_DIRECTORIES"] = str(wt.resolve().parent)
+    try:
+        cp = subprocess.run(
+            ["git", "-C", str(wt), "status", "--porcelain", "--untracked-files=all"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, env=env,
+        )
+    except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
+        return
+    if cp.returncode != 0:
+        return
+    tracked_to_restore: list[str] = []
+    for line in cp.stdout.splitlines():
+        if len(line) < 4:
+            continue
+        code = line[:2]
+        name = line[3:].strip()
+        if " -> " in name:
+            name = name.split(" -> ")[-1].strip()
+        if name.startswith('"') and name.endswith('"'):
+            name = name[1:-1]
+        if not is_ignorable_cache_path(name):
+            continue
+        if code == "??":
+            target = (wt / name).resolve()
+            if target.is_relative_to(wt.resolve()) and target.is_file():
+                try:
+                    target.unlink()
+                except OSError:
+                    pass
+        else:
+            tracked_to_restore.append(name)
+    if tracked_to_restore:
+        try:
+            subprocess.run(
+                ["git", "-C", str(wt), "checkout", "--", *tracked_to_restore],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, env=env,
+            )
+        except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
+            pass
+
+
+def _git_changed_files(path: Path, *, include_ignored_cache: bool = False) -> list[str]:
+    """列出 worktree 中已改动（含未跟踪）的文件（相对路径）。
+
+    严格校验 `.git` 存在并设置 `GIT_CEILING_DIRECTORIES`，防止空僵尸目录时
+    git 向上穿透到平台主仓库，把平台代码误报为任务范围越界。
+    默认过滤 `__pycache__`、`.pyc`、`.pytest-tmp` 等运行时缓存文件。
+    """
+    if not path.is_dir() or not (path / ".git").exists():
+        return []
+    env = os.environ.copy()
+    env["GIT_CEILING_DIRECTORIES"] = str(path.resolve().parent)
     try:
         cp = subprocess.run(
             ["git", "-C", str(path), "status", "--porcelain", "--untracked-files=all"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, env=env,
         )
     except (FileNotFoundError, subprocess.TimeoutExpired):
         return []
@@ -75,6 +169,8 @@ def _git_changed_files(path: Path) -> list[str]:
             name = name.split(" -> ")[-1].strip()
         if name.startswith('"') and name.endswith('"'):
             name = name[1:-1]
+        if not include_ignored_cache and is_ignorable_cache_path(name):
+            continue
         files.append(name)
     return files
 
@@ -132,12 +228,14 @@ def _scopes_overlap(scope_a: list[str], scope_b: list[str]) -> bool:
 
 
 def _out_of_scope(changed: list[str], files_scope: list[str]) -> list[str]:
-    """返回超出 files_scope 声明范围的改动文件列表（files_scope 为空表示不限制）"""
+    """返回超出 files_scope 声明范围的改动文件列表（files_scope 为空表示不限制，忽略缓存文件）"""
     scopes = [_normalize_scope_path(s) for s in files_scope if s and s.strip()]
     if not scopes:
         return []
     out: list[str] = []
     for raw in changed:
+        if is_ignorable_cache_path(raw):
+            continue
         f = _normalize_scope_path(raw)
         if not any(f == s or f.startswith(s + "/") for s in scopes):
             out.append(raw)
@@ -154,19 +252,67 @@ def _cleanup_task_worktree(project: Project | None, task_id: int) -> None:
         pass
 
 
-def finalize_task_worktree(db: Session, project: Project, task: Task) -> bool:
-    """提交 worktree 改动并合并回主工作区；成功或无 worktree 返回 True，冲突返回 False。"""
+def _cleanup_worktree_with_retry(repo_path: str, task_id: int, project_id: int, wt: Path) -> None:
+    """独立清理已合并完成的 Worktree；失败时回收空闲共享进程重试，仍失败仅记录警告。"""
+    manager = WorktreeManager(repo_path)
+    try:
+        manager.remove(task_id, delete_branch=True)
+    except WorktreeError as first_exc:
+        from executors.codex_app_server import recycle_shared_app_server_if_idle_sync
+        recycled = recycle_shared_app_server_if_idle_sync()
+        try:
+            if recycled:
+                manager.remove(task_id, delete_branch=True)
+                return
+            raise first_exc
+        except WorktreeError as exc:
+            try:
+                manager._git("worktree", "prune")
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                with SessionLocal() as evt_db:
+                    evt_db.add(Event(
+                        project_id=project_id,
+                        task_id=task_id,
+                        event_type="worktree.cleanup_deferred",
+                        severity="warning",
+                        message=redact_text(f"任务改动已合并，但 worktree 暂未移除（已延后清理）: {exc}"),
+                        details=redact_data({"worktree_path": str(wt), "error": str(exc)}),
+                        context={},
+                    ))
+                    evt_db.commit()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def finalize_task_worktree(
+    db: Session,
+    project: Project,
+    task: Task,
+    *,
+    async_cleanup: bool = False,
+) -> bool:
+    """提交 worktree 改动并合并回主工作区；合并成功后独立清理目录。
+
+    阶段 A（清理缓存 + 提交 + 合并）：失败才视为合并冲突（发射 task.merge_conflict 并返回 False）。
+    阶段 B（清理 Worktree）：合并已成功后，若 async_cleanup=True 则后台 daemon 线程异步清理，
+    避免 HTTP 验收接口被 Windows 目录句柄重试阻塞。
+    """
     if not project.project_path:
         return True
     manager = WorktreeManager(project.project_path)
     wt = manager.worktree_path(task.id)
-    if not wt.exists():
+    if not (wt / ".git").exists():
         return True
+
+    # 提交前清理/还原运行时缓存文件，杜绝把 .pyc / .pytest-tmp 误提交入库
+    _purge_untracked_cache_files(wt)
+
+    # 阶段 A：提交并合并
     try:
         commit_all(wt, f"task-{task.id}: {task.name}")
         manager.merge(task.id)
-        manager.remove(task.id, delete_branch=True)
-        return True
     except (PRFlowError, WorktreeError) as exc:
         db.add(Event(
             project_id=project.id,
@@ -179,6 +325,44 @@ def finalize_task_worktree(db: Session, project: Project, task: Task) -> bool:
         ))
         db.commit()
         return False
+
+    # 阶段 B：清理 worktree（与合并结果解耦）
+    if async_cleanup:
+        t = threading.Thread(
+            target=_cleanup_worktree_with_retry,
+            args=(project.project_path, task.id, project.id, wt),
+            name=f"wt-cleanup-{task.id}",
+            daemon=True,
+        )
+        t.start()
+        return True
+
+    try:
+        manager.remove(task.id, delete_branch=True)
+    except WorktreeError as first_exc:
+        from executors.codex_app_server import recycle_shared_app_server_if_idle_sync
+        recycled = recycle_shared_app_server_if_idle_sync()
+        try:
+            if recycled:
+                manager.remove(task.id, delete_branch=True)
+                return True
+            raise first_exc
+        except WorktreeError as exc:
+            try:
+                manager._git("worktree", "prune")
+            except Exception:  # noqa: BLE001
+                pass
+            db.add(Event(
+                project_id=project.id,
+                task_id=task.id,
+                event_type="worktree.cleanup_deferred",
+                severity="warning",
+                message=redact_text(f"任务改动已合并，但 worktree 暂未移除（已延后清理）: {exc}"),
+                details=redact_data({"worktree_path": str(wt), "error": str(exc)}),
+                context={},
+            ))
+            db.commit()
+    return True
 
 
 def _select_parallel_batch(ready: list[Task], capacity: int) -> list[Task]:
@@ -238,6 +422,17 @@ class Scheduler:
         if project is None:
             raise LookupError(f"项目不存在: {project_id}")
 
+        is_codex = _is_codex_executor(self.executor)
+        if is_codex:
+            # 硬性步步评审闸门：存在待评审小任务时绝不派发下一个小任务
+            awaiting_review = (
+                self.db.query(Task)
+                .filter(Task.project_id == project_id, Task.status == "review")
+                .count()
+            )
+            if awaiting_review > 0:
+                return []
+
         # 并发容量
         running_tasks = (
             self.db.query(Task)
@@ -250,6 +445,8 @@ class Scheduler:
         task_limit = (max_concurrent or settings.max_concurrent_tasks) - running_tasks
         run_limit = settings.codex_max_concurrency - running_runs
         capacity = max(0, min(task_limit, run_limit))
+        if is_codex:
+            capacity = min(capacity, 1)
         if capacity == 0:
             return []
 
@@ -273,17 +470,28 @@ class Scheduler:
         self.db.commit()
 
         # 2) 真正并发执行：登记活跃执行器支持实时取消 + 注入实时事件回调
+        _LIVE_PROGRESS_EVENTS = {
+            "approval.required": "warning",
+            "agent.message": "info",
+            "agent.thinking": "info",
+            "command.started": "info",
+            "command.executed": "info",
+            "file.changing": "info",
+            "file.changed": "info",
+        }
+
         def _make_on_event(pid: int, tid: int, rid: int, ws_path: str | None):
             def _cb(kind: str, message: str, details: dict) -> None:
                 append_run_log(ws_path, rid, "info", kind, message, details)
-                if kind == "approval.required":
+                severity = _LIVE_PROGRESS_EVENTS.get(kind)
+                if severity is not None:
                     with SessionLocal() as evt_db:
                         evt_db.add(Event(
                             project_id=pid,
                             task_id=tid,
                             agent_run_id=rid,
                             event_type=kind,
-                            severity="warning",
+                            severity=severity,
                             message=redact_text(message),
                             details=redact_data(details),
                             context={},
@@ -344,6 +552,9 @@ class Scheduler:
         now = datetime.now(UTC)
         workspace_path = project.project_path or ""
         if workspace_path and (Path(workspace_path) / ".git").exists():
+            # 兜底确保 docs/requirements/raw/ 下的原始需求材料已提交到 HEAD，
+            # 避免新建 Worktree 时缺少未提交的需求文件。
+            commit_requirement_paths(Path(workspace_path))
             try:
                 wt = WorktreeManager(workspace_path).create(task.id, branch=f"task-{task.id}")
                 workspace_path = str(wt)
@@ -466,10 +677,11 @@ class Scheduler:
             )
 
         if result.status == ExecutionStatus.COMPLETED:
-            # files_scope 硬校验：worktree 里的改动超出声明范围 → 任务失败（不靠提示词）
+            # files_scope 硬校验：先清理/还原运行时缓存文件，再校验是否超出声明范围
             if task.files_scope and project.project_path:
                 wt = WorktreeManager(project.project_path).worktree_path(task.id)
                 if wt.exists():
+                    _purge_untracked_cache_files(wt)
                     out = _out_of_scope(_git_changed_files(wt), list(task.files_scope))
                     if out:
                         run.status = "failed"
@@ -502,13 +714,14 @@ class Scheduler:
                 task_id=task.id,
                 agent_run_id=run.id,
             )
-            if task.requires_review:
-                # 任务级验收：需要人工确认，等待通过/打回
+            must_review = bool(task.requires_review) or _is_codex_executor(self.executor)
+            if must_review:
+                # 任务级验收（对 Codex 执行器为硬性规则）：等待人工评审确认
                 task.status = "review"
                 self._emit(
                     project.id,
                     "task.review_required",
-                    f"任务待验收: {task.name}",
+                    f"任务待评审: {task.name}",
                     task_id=task.id,
                     agent_run_id=run.id,
                 )

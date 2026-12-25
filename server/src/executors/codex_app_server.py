@@ -440,6 +440,21 @@ class CodexAppServerClient:
             if isinstance(delta, str):
                 state.deltas.append(delta)
 
+        elif method == "item/started":
+            item = params.get("item") if isinstance(params.get("item"), dict) else {}
+            item_type = str(item.get("type") or "")
+            if item_type in ("command_execution", "commandExecution"):
+                cmd_val = item.get("command") or ""
+                cmd_str = " ".join(str(x) for x in cmd_val) if isinstance(cmd_val, list) else str(cmd_val)
+                if state.on_event:
+                    state.on_event("command.started", f"正在执行命令: {cmd_str[:160]}", {"item": redact_data(item)})
+            elif item_type in ("file_change", "fileChange"):
+                if state.on_event:
+                    state.on_event("file.changing", "正在修改工作区文件…", {"item": redact_data(item)})
+            elif item_type in ("agent_message", "agentMessage"):
+                if state.on_event:
+                    state.on_event("agent.thinking", "Codex 正在生成回复…", {})
+
         elif method == "item/completed":
             item = params.get("item") if isinstance(params.get("item"), dict) else {}
             item_type = str(item.get("type") or "")
@@ -573,6 +588,8 @@ class CodexAppServerExecutor:
 
     def _build_env(self) -> dict[str, str]:
         env = os.environ.copy()
+        # 禁止 Python 执行测试/脚本时生成 __pycache__/*.pyc，避免触发范围越界误报
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         if self.auth_mode == "api_key" and self.api_key:
             env["OPENAI_API_KEY"] = self.api_key
         return env
@@ -817,6 +834,26 @@ class CodexAppServerExecutor:
         except Exception:  # noqa: BLE001
             return False
 
+    @property
+    def has_active_runs(self) -> bool:
+        return bool(self._active_by_run)
+
+    def recycle_if_idle_sync(self) -> bool:
+        """若当前无活跃回合，同步回收底层 app-server 进程以释放 Windows 目录句柄。"""
+        if self._active_by_run or self._client is None:
+            return False
+        client = self._client
+        proc = client._proc
+        if proc is None:
+            self._client = None
+            return False
+        client._proc = None
+        client._stdout_thread = None
+        client._stderr_thread = None
+        CodexAppServerClient._stop_process_sync(proc)
+        self._client = None
+        return True
+
     async def shutdown(self) -> None:
         """停止底层 `codex app-server` 子进程。"""
         if self._client is not None:
@@ -840,3 +877,10 @@ async def shutdown_shared_app_server() -> None:
     if _SHARED_EXECUTOR is not None:
         await _SHARED_EXECUTOR.shutdown()
         _SHARED_EXECUTOR = None
+
+
+def recycle_shared_app_server_if_idle_sync() -> bool:
+    """在空闲时回收全局共享 `codex app-server` 进程（释放 worktree 句柄）。"""
+    if _SHARED_EXECUTOR is None:
+        return False
+    return _SHARED_EXECUTOR.recycle_if_idle_sync()

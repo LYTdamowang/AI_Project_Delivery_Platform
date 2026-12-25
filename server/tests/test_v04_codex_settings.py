@@ -17,16 +17,22 @@ from services.codex_settings import CodexSettingsService
 
 @pytest.fixture()
 def codex_store(tmp_path, monkeypatch):
-    """把覆盖文件指向临时路径，并还原被修改的 settings 字段"""
+    """把覆盖文件指向临时路径，并隔离/还原被修改的 settings 字段（不受本机 runtime_settings.json 影响）"""
     path = tmp_path / "runtime_settings.json"
     monkeypatch.setattr(codex_settings, "DEFAULT_STORE_PATH", path)
-    for attr in ("codex_auth_mode", "codex_cli_path", "codex_max_concurrency", "codex_api_key"):
-        monkeypatch.setattr(settings, attr, getattr(settings, attr))
+    defaults = {
+        "codex_auth_mode": "chatgpt",
+        "codex_cli_path": "codex",
+        "codex_max_concurrency": 1,
+        "codex_api_key": None,
+    }
+    for attr, val in defaults.items():
+        monkeypatch.setattr(settings, attr, val)
     yield path
 
 
 class TestCodexSettingsApi:
-    def test_get_defaults(self, client, codex_store):
+    def test_get_defaults(self, codex_store, client):
         r = client.get("/api/v1/settings/codex")
         assert r.status_code == 200, r.text
         body = r.json()

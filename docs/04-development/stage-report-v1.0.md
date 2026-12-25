@@ -61,6 +61,15 @@
   - 修复 `test_connection` 临时目录清理顺序（先 `executor.shutdown()` 再 `shutil.rmtree`），避免 Windows `WinError 32`。
   - 前端 `SettingsPage.tsx` 升级官方实时额度可视化进度条（套餐类型、可用状态、Credits、主/次窗口剩余/已用百分比与重置时间，原始 JSON 默认折叠）。
   - 验证结果：目标后端测试 `test_codex_app_server.py` + `test_bugfix_security_concurrency_codex.py` → `22 passed, 1 warning in 19.99s`；前端 `npm run build` 通过（`2.20s`）；本机直连 `GET /api/v1/settings/codex/quota` 返回 `live_rate_limits.available: true`，`POST /api/v1/settings/codex/test?run_ping=true` 返回 `ok: true`、`reply: "OK"`。
+- **追加（2026-12-25 需求可见性、Worktree 解耦与「小任务步步评审」硬性规则改造）**：
+  - 需求材料自动提交与内联：`requirement_input.py` 新增 `commit_requirement_paths()`，在保存/上传需求及 `Scheduler._prepare_task()` 创建 Worktree 前自动提交 `docs/requirements/raw/`；`prompt_builder.py` 内联需求正文（≤8000 字符）并注入「步步评审硬性规则」与 `design` 阶段拆解 `tasks.json` 提示。
+  - Worktree 合并与清理彻底解耦：`worktree.py` 删除增加只读属性处理与重试；`codex_app_server.py` 增加空闲进程句柄回收 `recycle_shared_app_server_if_idle_sync()`；`finalize_task_worktree()` 合并成功后即使删除报 `Permission denied` 也仅记 `worktree.cleanup_deferred` 警告，不再误判为 `task.merge_conflict`。
+  - Codex 硬性小任务步步评审 + 后台自动编排：`Scheduler` 对 `CodexAppServerExecutor` 强制单步（`capacity <= 1`）、存在 `review` 任务时拦截新派发、完成后强制进入 `review`；`WorkflowDriver` 新增后台驱动 `start_background_drive` / `stop_background_drive`（API：`/drive/start`、`/drive/stop`）；`task.py` 新增 `GET /tasks/{id}/review-preview` 并扩展 `accept`/`reject` 支持 `?auto_continue=true`。
+  - 前端改造：`ProjectDashboard.tsx` 需求输入区改为「发送给 Codex 并开始执行」主入口；顶部精简保留「导出压缩包」及动态运行/恢复/评审按钮；置顶「待评审小任务（步步评审）」预览与确认面板；SSE 关键事件自动防抖刷新。
+- **追加（2026-12-25 缓存误报越界消除、打回重做优化、失败态实时刷新与验收提速）**：
+  - 消除缓存误触发越界：`workspace_init.py` 默认生成 `.gitignore`（屏蔽 `__pycache__/`、`.pytest-tmp/` 等）；`codex_app_server.py` 注入 `PYTHONDONTWRITEBYTECODE=1`；`scheduler.py` 新增 `is_ignorable_cache_path()` 与 `_purge_untracked_cache_files()`，在校验范围与提交前过滤/清理缓存。
+  - 优化打回重做：`task.py` 中 `review` 状态打回保留原 Worktree 让 Codex 原地修改（`failed`/`completed` 打回仍清理脏目录）；`prompt_builder.py` 强化打回要求与中文注释落实指令；`ProjectDashboard.tsx` 移除 `window.prompt()`，改为带常用快捷意见标签的美观「打回重做」弹窗。
+  - 修复状态滞后与验收延迟：`workflow_driver.py` 退出循环时发出 `workflow.idle`；前端扩充 SSE 刷新事件列表并增加运行态 3s 兜底轮询；`finalize_task_worktree()` 支持 `async_cleanup=True` 后台异步清理 Worktree（`accept_task` 启用），配合前端 `busyTaskId` 即时反馈。
 
 ## 待后续处理（依赖外部条件或已延期项）
 

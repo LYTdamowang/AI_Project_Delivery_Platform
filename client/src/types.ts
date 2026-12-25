@@ -148,6 +148,7 @@ export interface DriveStepResult {
 
 export interface ProjectStatus {
   project: Project;
+  driver_running?: boolean;
   tasks: {
     total: number;
     pending: number;
@@ -267,4 +268,30 @@ export interface ApprovalRequestItem {
   method: string;
   params: Record<string, unknown>;
   created_at: string;
+}
+
+export interface TaskReviewChangedFile {
+  path: string;
+  exists: boolean;
+  is_binary: boolean;
+  truncated: boolean;
+  content: string | null;
+}
+
+export interface TaskReviewPreview {
+  task_id: number;
+  task_name: string;
+  status: string;
+  stage: string | null;
+  files_scope: string[];
+  acceptance: string[];
+  changed_files: TaskReviewChangedFile[];
+  latest_run: {
+    id: number;
+    agent_type: string;
+    status: string;
+    input_tokens: number;
+    output_tokens: number;
+    output_summary: string;
+  } | null;
 }

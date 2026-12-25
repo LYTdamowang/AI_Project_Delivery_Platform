@@ -3,19 +3,27 @@
 """
 
 from datetime import datetime, UTC
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from models.database import Event, Project, Task
+from models.database import AgentRun, Event, Project, Task
 from schemas import TaskCreate, TaskResponse
+from services.run_logger import read_run_logs
 from services.scheduler import (
     _cleanup_task_worktree,
+    _git_changed_files,
     cancel_task_active_runs,
     finalize_task_worktree,
 )
+from services.workflow_driver import start_background_drive
+from services.workflow_engine import GateCheckFailed, InvalidTransitionError, WorkflowEngine
+from services.workspace_sync import sync_artifacts
+from services.worktree import WorktreeManager
+from workflow.state_machine import REVIEW_STATES, forward_states
 
 router = APIRouter()
 
@@ -177,16 +185,107 @@ class RejectPayload(BaseModel):
     reason: str = ""
 
 
+_PREVIEW_MAX_FILES = 20
+_PREVIEW_MAX_CHARS = 15000
+
+
+def _read_text_preview(path: Path) -> tuple[bool, str | None, bool]:
+    """读取文本文件预览，返回 (is_binary, content, truncated)。"""
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return False, None, False
+    if b"\x00" in raw[:4096]:
+        return True, None, False
+    text = raw.decode("utf-8", errors="replace")
+    truncated = len(text) > _PREVIEW_MAX_CHARS
+    return False, text[:_PREVIEW_MAX_CHARS], truncated
+
+
+@router.get("/{task_id}/review-preview")
+def get_task_review_preview(task_id: int, db: Session = Depends(get_db)):
+    """获取待评审小任务的变更文件预览与最新执行汇报（步步评审面板用）。"""
+    task = db.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    project = db.get(Project, task.project_id)
+
+    changed_files: list[dict] = []
+    if project and project.project_path:
+        wt = WorktreeManager(project.project_path).worktree_path(task.id)
+        if wt.is_dir() and (wt / ".git").exists():
+            for rel in _git_changed_files(wt)[:_PREVIEW_MAX_FILES]:
+                full = (wt / rel).resolve()
+                if not full.is_relative_to(wt.resolve()):
+                    continue
+                if not full.is_file():
+                    changed_files.append({
+                        "path": rel,
+                        "exists": False,
+                        "is_binary": False,
+                        "truncated": False,
+                        "content": None,
+                    })
+                    continue
+                is_bin, content, truncated = _read_text_preview(full)
+                changed_files.append({
+                    "path": rel,
+                    "exists": True,
+                    "is_binary": is_bin,
+                    "truncated": truncated,
+                    "content": content,
+                })
+
+    latest_run_row = (
+        db.query(AgentRun)
+        .filter(AgentRun.task_id == task.id)
+        .order_by(AgentRun.id.desc())
+        .first()
+    )
+    latest_run = None
+    if latest_run_row is not None:
+        output_summary = ""
+        if project and project.project_path:
+            _, entries = read_run_logs(project.project_path, latest_run_row.id, offset=0, limit=500)
+            for entry in reversed(entries):
+                if entry.get("kind") == "agent.output" and entry.get("message"):
+                    output_summary = str(entry["message"])
+                    break
+        latest_run = {
+            "id": latest_run_row.id,
+            "agent_type": latest_run_row.agent_type,
+            "status": latest_run_row.status,
+            "input_tokens": latest_run_row.input_tokens or 0,
+            "output_tokens": latest_run_row.output_tokens or 0,
+            "output_summary": output_summary,
+        }
+
+    return {
+        "task_id": task.id,
+        "task_name": task.name,
+        "status": task.status,
+        "stage": task.stage,
+        "files_scope": list(task.files_scope or []),
+        "acceptance": list(task.acceptance or []),
+        "changed_files": changed_files,
+        "latest_run": latest_run,
+    }
+
+
 @router.post("/{task_id}/accept", response_model=TaskResponse)
-def accept_task(task_id: int, db: Session = Depends(get_db)):
-    """任务级验收通过：合并 worktree → review → completed（冲突则返回 409）"""
+async def accept_task(
+    task_id: int,
+    auto_continue: bool = False,
+    db: Session = Depends(get_db),
+):
+    """任务级验收通过：合并 worktree → 同步产物 → review → completed；可选自动继续下一步。"""
     task = db.get(Task, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")
     if task.status != "review":
         raise HTTPException(status_code=409, detail=f"任务状态 {task.status} 不在待验收状态")
     project = db.get(Project, task.project_id)
-    if project is not None and not finalize_task_worktree(db, project, task):
+    if project is not None and not finalize_task_worktree(db, project, task, async_cleanup=True):
         raise HTTPException(
             status_code=409,
             detail="任务改动合并存在冲突（已自动回滚），请解决冲突后重试验收",
@@ -194,25 +293,75 @@ def accept_task(task_id: int, db: Session = Depends(get_db)):
     task.status = "completed"
     task.completed_at = datetime.now(UTC)
     _task_event(db, task, "task.accepted", f"任务验收通过: {task.name}")
+    db.flush()
+
+    if project is not None and project.project_path and Path(project.project_path).is_dir():
+        sync_artifacts(db, project)
     db.commit()
+
+    if auto_continue and project is not None and project.status not in ("completed", "cancelled"):
+        engine = WorkflowEngine(db)
+        stage_tasks = (
+            db.query(Task)
+            .filter(
+                Task.project_id == project.id,
+                Task.stage == project.status,
+                Task.status != "cancelled",
+            )
+            .all()
+        )
+        all_done = bool(stage_tasks) and all(t.status == "completed" for t in stage_tasks)
+        if all_done:
+            candidates = forward_states(project.status)
+            target: str | None = None
+            if project.status == "testing":
+                has_failed = (
+                    db.query(Task)
+                    .filter(Task.project_id == project.id, Task.status == "failed")
+                    .count()
+                    > 0
+                )
+                target = "fixing" if has_failed else "delivering"
+            elif len(candidates) == 1:
+                target = next(iter(candidates))
+            if target:
+                try:
+                    project = engine.advance(project.id, target)
+                    # 用户刚刚已亲自评审通过本阶段最后一个小任务，若刚好进入阶段评审态则自动通过避免二次确认
+                    if project.status in REVIEW_STATES:
+                        project = engine.review(project.id, approved=True)
+                except (GateCheckFailed, InvalidTransitionError):
+                    pass
+        if project.status not in ("completed", "cancelled"):
+            start_background_drive(project.id)
+
     db.refresh(task)
     return task
 
 
 @router.post("/{task_id}/reject", response_model=TaskResponse)
-def reject_task(task_id: int, payload: RejectPayload, db: Session = Depends(get_db)):
-    """任务级打回重做：review/completed/failed → pending（带原因并清理旧脏 worktree）"""
+async def reject_task(
+    task_id: int,
+    payload: RejectPayload,
+    auto_continue: bool = False,
+    db: Session = Depends(get_db),
+):
+    """任务级打回重做：review/completed/failed → pending（带原因并清理旧脏 worktree）；可选自动重做。"""
     task = db.get(Task, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")
     if task.status not in ("review", "completed", "failed"):
         raise HTTPException(status_code=409, detail=f"任务状态 {task.status} 不能打回")
+    prev_status = task.status
     task.status = "pending"
     task.reject_reason = payload.reason or ""
     task.started_at = None
     task.completed_at = None
     project = db.get(Project, task.project_id)
-    _cleanup_task_worktree(project, task.id)
+    # 仅在 failed/completed 等非待评审状态打回时清理脏 Worktree；
+    # review 状态打回保留原 Worktree，让 Codex 基于现有代码原地修改（更快且保留已有实现）
+    if prev_status != "review":
+        _cleanup_task_worktree(project, task.id)
     db.add(Event(
         project_id=task.project_id,
         task_id=task.id,
@@ -223,5 +372,9 @@ def reject_task(task_id: int, payload: RejectPayload, db: Session = Depends(get_
         context={},
     ))
     db.commit()
+
+    if auto_continue and project is not None and project.status not in ("completed", "cancelled"):
+        start_background_drive(project.id)
+
     db.refresh(task)
     return task

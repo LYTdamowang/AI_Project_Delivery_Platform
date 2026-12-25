@@ -11,6 +11,7 @@ import type {
   ProjectStatus,
   RunLogsResponse,
   StageCheck,
+  TaskReviewPreview,
 } from './types';
 
 const BASE = '/api/v1';
@@ -68,16 +69,26 @@ export function cancelTask(taskId: number): Promise<unknown> {
   return request(`${BASE}/tasks/${taskId}/cancel`, { method: 'POST' });
 }
 
-export function acceptTask(taskId: number): Promise<unknown> {
-  return request(`${BASE}/tasks/${taskId}/accept`, { method: 'POST' });
+export function acceptTask(taskId: number, autoContinue = false): Promise<unknown> {
+  return request(`${BASE}/tasks/${taskId}/accept?auto_continue=${autoContinue}`, {
+    method: 'POST',
+  });
 }
 
-export function rejectTask(taskId: number, reason: string): Promise<unknown> {
-  return request(`${BASE}/tasks/${taskId}/reject`, {
+export function rejectTask(
+  taskId: number,
+  reason: string,
+  autoContinue = false,
+): Promise<unknown> {
+  return request(`${BASE}/tasks/${taskId}/reject?auto_continue=${autoContinue}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ reason }),
   });
+}
+
+export function fetchTaskReviewPreview(taskId: number): Promise<TaskReviewPreview> {
+  return request<TaskReviewPreview>(`${BASE}/tasks/${taskId}/review-preview`);
 }
 
 export function createTask(
@@ -105,6 +116,21 @@ export function driveProject(projectId: number, useMock = true): Promise<DriveSt
   return request<DriveStepResult>(`${BASE}/projects/${projectId}/drive?use_mock=${useMock}`, {
     method: 'POST',
   });
+}
+
+export function startProjectDrive(
+  projectId: number,
+  useMock = false,
+): Promise<{ project_id: number; started: boolean; running: boolean }> {
+  return request(`${BASE}/projects/${projectId}/drive/start?use_mock=${useMock}`, {
+    method: 'POST',
+  });
+}
+
+export function stopProjectDrive(
+  projectId: number,
+): Promise<{ project_id: number; stopped: boolean; running: boolean }> {
+  return request(`${BASE}/projects/${projectId}/drive/stop`, { method: 'POST' });
 }
 
 export function recoverProject(

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from core.database import get_db
 from models.database import AgentRun, DocumentArtifact, Event, Project, Task
+from services.workflow_driver import is_project_driving
 
 router = APIRouter()
 
@@ -61,6 +62,7 @@ def project_status(project_id: int, db: Session = Depends(get_db)):
 
     return {
         "project": _project_dict(project),
+        "driver_running": is_project_driving(project_id),
         "tasks": {
             "total": len(tasks),
             "pending": sum(1 for t in tasks if t.status == "pending"),

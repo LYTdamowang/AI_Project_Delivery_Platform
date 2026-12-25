@@ -1,16 +1,15 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import {
   acceptTask,
-  advanceProject,
   cancelTask,
   createArtifact,
   createTask,
-  driveProject,
   fetchEvents,
   fetchPendingApprovals,
   fetchProjectMetrics,
   fetchProjectStatus,
   fetchStageCheck,
+  fetchTaskReviewPreview,
   generateDeliveryPackage,
   pauseTask,
   recoverProject,
@@ -18,6 +17,8 @@ import {
   resolveApproval,
   resumeTask,
   reviewProject,
+  startProjectDrive,
+  stopProjectDrive,
   submitRequirementText,
   uploadRequirementFile,
 } from '../api';
@@ -30,6 +31,7 @@ import type {
   ProjectStatus,
   StageCheck,
   TaskItem,
+  TaskReviewPreview,
 } from '../types';
 import ArtifactViewer from '../components/ArtifactViewer';
 import Drawer from '../components/Drawer';
@@ -61,6 +63,13 @@ function stageClass(stageKey: string, current: string): string {
 
 const RECENT_EVENTS_SHOWN = 8;
 
+const REJECT_PRESETS = [
+  '为所有函数和核心逻辑补充详细中文注释',
+  '补充边界条件与异常测试',
+  '精简实现并提升可读性',
+  '补齐接口与文档说明',
+];
+
 function checkConditionLabel(condition: string): string {
   const prefix = '已登记产物: ';
   if (condition.startsWith(prefix)) {
@@ -75,11 +84,18 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const [liveEvents, setLiveEvents] = useState<EventItem[]>([]);
   const [liveState, setLiveState] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
   const lastEventIdRef = useRef(0);
+  const loadRef = useRef<() => void>(() => {});
+  const reloadTimerRef = useRef<number | null>(null);
   const [stageCheck, setStageCheck] = useState<StageCheck | null>(null);
   const [metrics, setMetrics] = useState<ProjectMetrics | null>(null);
   const [approvals, setApprovals] = useState<ApprovalRequestItem[]>([]);
+  const [reviewPreviews, setReviewPreviews] = useState<Record<number, TaskReviewPreview>>({});
   const [actionMsg, setActionMsg] = useState('');
   const [driving, setDriving] = useState(false);
+  const [busyTaskId, setBusyTaskId] = useState<number | null>(null);
+  const [rejectModalTask, setRejectModalTask] = useState<TaskItem | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [submittingReject, setSubmittingReject] = useState(false);
 
   // 需求输入
   const [reqText, setReqText] = useState('');
@@ -130,6 +146,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
       .then(setApprovals)
       .catch(() => setApprovals([]));
   };
+  loadRef.current = load;
 
   const onResolveApproval = async (
     approvalId: string,
@@ -157,26 +174,47 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     setSelectedRun(null);
     setStageCheck(null);
     setMetrics(null);
+    setReviewPreviews({});
     setReqMsg('');
     setActionMsg('');
     load();
   }, [projectId]);
 
-  const onDrive = async (useMock: boolean) => {
+  // 自动拉取待评审小任务的变更文件与汇报预览
+  const reviewTaskIdsKey = (status?.task_list ?? [])
+    .filter((t) => t.status === 'review')
+    .map((t) => t.id)
+    .join(',');
+  useEffect(() => {
+    if (!reviewTaskIdsKey) return;
+    const ids = reviewTaskIdsKey.split(',').map(Number).filter((n) => n > 0);
+    for (const tid of ids) {
+      fetchTaskReviewPreview(tid)
+        .then((preview) => {
+          setReviewPreviews((prev) => ({ ...prev, [tid]: preview }));
+        })
+        .catch(() => {});
+    }
+  }, [reviewTaskIdsKey]);
+
+  const onStopDrive = async () => {
+    setError('');
+    try {
+      await stopProjectDrive(projectId);
+      setActionMsg('已停止后台自动执行');
+      load();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const onRecoverAndContinue = async () => {
     setDriving(true);
     setError('');
-    setActionMsg('');
     try {
-      const res = await driveProject(projectId, useMock);
-      if (res.awaiting_review) {
-        setActionMsg(`当前处于「${stageLabel(res.status)}」，等待人工验收通过或打回`);
-      } else if (res.advanced) {
-        setActionMsg(`已自动推进到「${stageLabel(res.status)}」（执行 ${res.started_task_ids.length} 个任务）`);
-      } else {
-        setActionMsg(
-          `已执行一步（新建 ${res.created_task_ids.length} 个任务，运行 ${res.started_task_ids.length} 个任务）`,
-        );
-      }
+      const res = await recoverProject(projectId);
+      await startProjectDrive(projectId, false);
+      setActionMsg(`已恢复 ${res.recovered_task_ids.length} 个失败任务并重新开始执行`);
       load();
     } catch (e) {
       setError(String(e));
@@ -185,36 +223,14 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     }
   };
 
-  const onRecover = async () => {
-    setError('');
-    try {
-      const res = await recoverProject(projectId);
-      setActionMsg(`已恢复 ${res.recovered_task_ids.length} 个失败任务`);
-      load();
-    } catch (e) {
-      setError(String(e));
-    }
-  };
-
   const onGenerateDelivery = async () => {
     setError('');
     try {
       const res = await generateDeliveryPackage(projectId);
-      setActionMsg(`已生成交付包：${res.zip_path}`);
+      setActionMsg(`已导出交付压缩包：${res.zip_path}`);
       load();
     } catch (e) {
       setError(String(e));
-    }
-  };
-
-  const onAdvance = async (target?: string) => {
-    setError('');
-    try {
-      await advanceProject(projectId, target);
-      load();
-    } catch (e) {
-      setError(String(e));
-      load();
     }
   };
 
@@ -222,6 +238,12 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     setError('');
     try {
       await reviewProject(projectId, approved);
+      if (approved) {
+        await startProjectDrive(projectId, false);
+        setActionMsg('评审通过，已自动继续执行下一步');
+      } else {
+        setActionMsg('已打回当前阶段重做');
+      }
       load();
     } catch (e) {
       setError(String(e));
@@ -234,10 +256,34 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     try {
       await submitRequirementText(projectId, reqText.trim());
       setReqText('');
-      setReqMsg('需求文本已保存并登记为产物');
+      setReqMsg('需求文本已保存并提交到仓库');
       load();
     } catch (e) {
       setError(String(e));
+    }
+  };
+
+  const onSendAndStart = async () => {
+    setDriving(true);
+    setError('');
+    setActionMsg('');
+    try {
+      if (reqText.trim()) {
+        await submitRequirementText(projectId, reqText.trim());
+        setReqText('');
+        setReqMsg('需求已保存并发送给 Codex');
+      }
+      const res = await startProjectDrive(projectId, false);
+      setActionMsg(
+        res.started
+          ? '已发送给 Codex 开始后台自动编排，每个小任务完成后会暂停推送评审'
+          : '当前项目已在后台执行中',
+      );
+      load();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setDriving(false);
     }
   };
 
@@ -277,34 +323,109 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             .then(setApprovals)
             .catch(() => {});
         }
+        const shouldRefresh = [
+          'task.review_required',
+          'task.completed',
+          'task.accepted',
+          'task.rejected',
+          'task.failed',
+          'task.scope_violation',
+          'task.circuit_broken',
+          'task.merge_conflict',
+          'task.worktree_failed',
+          'recovery.resumed',
+          'project.stage_advanced',
+          'agent.completed',
+          'agent.failed',
+          'quota.hit',
+          'approval.required',
+          'approval.resolved',
+          'workflow.error',
+          'workflow.idle',
+          'worktree.cleanup_deferred',
+        ].includes(item.event_type);
+        if (shouldRefresh) {
+          if (reloadTimerRef.current !== null) window.clearTimeout(reloadTimerRef.current);
+          reloadTimerRef.current = window.setTimeout(() => {
+            reloadTimerRef.current = null;
+            loadRef.current();
+          }, 300);
+        }
       } catch {
         /* 忽略非 JSON 消息 */
       }
     };
-    return () => es.close();
+    return () => {
+      es.close();
+      if (reloadTimerRef.current !== null) {
+        window.clearTimeout(reloadTimerRef.current);
+        reloadTimerRef.current = null;
+      }
+    };
   }, [projectId]);
 
-  const runTaskAction = async (action: (id: number) => Promise<unknown>, id: number) => {
+  const isBusyRunning = Boolean(status?.driver_running) || (status?.tasks.running ?? 0) > 0;
+  useEffect(() => {
+    if (!isBusyRunning) return;
+    const timer = window.setInterval(() => {
+      loadRef.current();
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [isBusyRunning]);
+
+  const onAcceptTask = async (taskId: number) => {
+    setBusyTaskId(taskId);
     setError('');
     try {
-      await action(id);
-      load();
+      await acceptTask(taskId, true);
+      setActionMsg('已通过该小任务评审，正在继续执行下一步');
       setSelectedTask(null);
+      load();
     } catch (e) {
       setError(String(e));
+    } finally {
+      setBusyTaskId(null);
     }
   };
 
-  const onRejectTask = async (task: TaskItem) => {
-    const reason = window.prompt('打回原因（将作为下次执行的提示）', '');
-    if (reason === null) return;
+  const openRejectModal = (task: TaskItem) => {
+    setRejectModalTask(task);
+    setRejectReason('');
+  };
+
+  const closeRejectModal = () => {
+    if (submittingReject) return;
+    setRejectModalTask(null);
+    setRejectReason('');
+  };
+
+  const appendRejectPreset = (preset: string) => {
+    setRejectReason((prev) => {
+      const trimmed = prev.trim();
+      if (!trimmed) return preset;
+      if (trimmed.includes(preset)) return prev;
+      return `${trimmed}\n${preset}`;
+    });
+  };
+
+  const onConfirmReject = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!rejectModalTask) return;
+    const trimmed = rejectReason.trim();
+    if (!trimmed) return;
+    setSubmittingReject(true);
     setError('');
     try {
-      await rejectTask(task.id, reason);
+      await rejectTask(rejectModalTask.id, trimmed, true);
+      setActionMsg(`已打回 #${rejectModalTask.id}「${rejectModalTask.name}」，Codex 将按意见原地重做`);
+      setRejectModalTask(null);
+      setRejectReason('');
       setSelectedTask(null);
       load();
-    } catch (e) {
-      setError(String(e));
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setSubmittingReject(false);
     }
   };
 
@@ -371,7 +492,21 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   if (error && !status) return <div className="error">{error}</div>;
   if (!status) return <p>加载中…</p>;
 
+  const runTaskAction = async (action: (id: number) => Promise<unknown>, id: number) => {
+    setError('');
+    try {
+      await action(id);
+      load();
+      setSelectedTask(null);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
   const { project, tasks, task_list, agent_runs, artifacts, recent_events } = status;
+  const driverRunning = Boolean(status.driver_running);
+  const reviewTasks = task_list.filter((t) => t.status === 'review');
+  const hasRequirementDoc = artifacts.some((a) => a.document_type === 'requirements');
   const recentRuns = status.recent_runs ?? [];
 
   // 按阶段分组产物（供「按阶段分组」视图）
@@ -460,72 +595,128 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
         </section>
       )}
 
+      {reviewTasks.length > 0 && (
+        <section className="panel review-banner">
+          <div className="panel-header">
+            <h3>待评审小任务（步步评审 · {reviewTasks.length}）</h3>
+            <span className="muted" style={{ fontSize: 12 }}>
+              每个小任务完成后强制暂停，确认通过后再进入下一步
+            </span>
+          </div>
+          <div className="approval-list">
+            {reviewTasks.map((t) => {
+              const preview = reviewPreviews[t.id];
+              return (
+                <div key={t.id} className="review-card">
+                  <div className="review-card-head">
+                    <div>
+                      <strong>#{t.id} {t.name}</strong>
+                      {t.stage && (
+                        <span className="meta-chip" style={{ marginLeft: 8 }}>
+                          {stageLabel(t.stage)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="approval-actions">
+                      <button
+                        className="btn btn-primary btn-sm"
+                        disabled={busyTaskId === t.id}
+                        onClick={() => onAcceptTask(t.id)}
+                      >
+                        {busyTaskId === t.id ? '合并并推进中…' : '通过并执行下一步'}
+                      </button>
+                      <button
+                        className="btn btn-danger btn-sm"
+                        disabled={busyTaskId === t.id}
+                        onClick={() => openRejectModal(t)}
+                      >
+                        打回重做
+                      </button>
+                    </div>
+                  </div>
+                  {t.acceptance.length > 0 && (
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      验收标准：{t.acceptance.join('；')}
+                    </div>
+                  )}
+                  {preview?.latest_run?.output_summary && (
+                    <div className="review-summary">
+                      <div className="review-section-title">
+                        Codex 执行汇报（Run #{preview.latest_run.id} ·{' '}
+                        {preview.latest_run.input_tokens + preview.latest_run.output_tokens} tok）
+                      </div>
+                      <pre className="run-log-details">{preview.latest_run.output_summary}</pre>
+                    </div>
+                  )}
+                  {preview && preview.changed_files.length > 0 && (
+                    <div className="review-files">
+                      <div className="review-section-title">
+                        变更文件（{preview.changed_files.length}）
+                      </div>
+                      {preview.changed_files.map((f) => (
+                        <details key={f.path} className="review-file-item">
+                          <summary className="mono">
+                            {f.path}
+                            {!f.exists ? '（已删除）' : f.is_binary ? '（二进制文件）' : f.truncated ? '（已截断）' : ''}
+                          </summary>
+                          {f.exists && !f.is_binary && f.content !== null && (
+                            <pre className="run-log-details">{f.content}</pre>
+                          )}
+                        </details>
+                      ))}
+                    </div>
+                  )}
+                  {preview && preview.changed_files.length === 0 && !preview.latest_run?.output_summary && (
+                    <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+                      本任务无新增文件改动，可核对上方执行记录后确认。
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <section className="panel">
         <div className="panel-header">
           <h3>阶段进度</h3>
           <div className="stage-actions">
-            {project.status !== 'completed' && project.status !== 'cancelled' && (
+            {driverRunning && (
               <>
-                <button
-                  className="btn btn-primary btn-sm"
-                  disabled={driving}
-                  onClick={() => onDrive(false)}
-                >
-                  {driving ? '执行中…' : '用当前执行器执行一步'}
-                </button>
-                <button
-                  className="btn btn-secondary btn-sm"
-                  disabled={driving}
-                  onClick={() => onDrive(true)}
-                >
-                  Mock 闭环演练
+                <span className="badge tone-accent">Codex 执行中…</span>
+                <button className="btn btn-danger btn-sm" onClick={onStopDrive}>
+                  停止
                 </button>
               </>
             )}
-            {tasks.failed > 0 && (
-              <button className="btn btn-secondary btn-sm" onClick={onRecover}>
-                恢复失败任务
+            {tasks.failed > 0 && !driverRunning && (
+              <button
+                className="btn btn-secondary btn-sm"
+                disabled={driving}
+                onClick={onRecoverAndContinue}
+              >
+                恢复失败任务并继续
               </button>
             )}
             <button className="btn btn-secondary btn-sm" onClick={onGenerateDelivery}>
-              生成交付包
+              导出压缩包
             </button>
-            {stageCheck && (
-              stageCheck.is_review_state ? (
-                <>
-                  <button
-                    className="btn btn-primary btn-sm"
-                    onClick={() => onReview(true)}
-                  >
-                    通过并进入下一阶段
-                  </button>
-                  <button
-                    className="btn btn-danger btn-sm"
-                    onClick={() => onReview(false)}
-                  >
-                    打回重做
-                  </button>
-                </>
-              ) : stageCheck.next_states.length > 1 ? (
-                stageCheck.next_states.map((s) => (
-                  <button
-                    key={s}
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => onAdvance(s)}
-                  >
-                    进入{stageLabel(s)}
-                  </button>
-                ))
-              ) : (
+            {stageCheck?.is_review_state && reviewTasks.length === 0 && (
+              <>
                 <button
-                  className="btn btn-secondary btn-sm"
-                  disabled={!stageCheck.can_advance}
-                  onClick={() => onAdvance(stageCheck.target ?? undefined)}
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onReview(true)}
                 >
-                  推进到下一阶段
-                  {stageCheck.target ? `：${stageLabel(stageCheck.target)}` : ''}
+                  通过并继续执行
                 </button>
-              )
+                <button
+                  className="btn btn-danger btn-sm"
+                  onClick={() => onReview(false)}
+                >
+                  打回重做
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -554,6 +745,28 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
           </div>
         )}
       </section>
+
+      {(driverRunning || tasks.running > 0) && (
+        <section className="panel live-progress-panel">
+          <div className="panel-header">
+            <h3>Codex 实时执行过程</h3>
+            <span className="badge tone-accent">实时同步中 · 无需切换桌面端</span>
+          </div>
+          {events.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>正在等待 Codex 推送执行事件…</p>
+          ) : (
+            <ul className="live-progress-list">
+              {events.slice(0, 15).map((ev) => (
+                <li key={ev.id} className="live-progress-item">
+                  <span className="time-chip">{formatTime(ev.created_at)}</span>
+                  <span className="event-type">{ev.event_type}</span>
+                  <span className="live-progress-msg">{ev.message}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="kpi-grid">
         <div className="kpi tone-accent">
@@ -633,11 +846,28 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             <div className="req-actions">
               <button
                 className="btn btn-primary btn-sm"
+                onClick={onSendAndStart}
+                disabled={
+                  driving ||
+                  driverRunning ||
+                  reviewTasks.length > 0 ||
+                  project.status === 'completed' ||
+                  project.status === 'cancelled' ||
+                  (!reqText.trim() && !hasRequirementDoc)
+                }
+              >
+                {driving || driverRunning ? '正在发送/执行…' : '发送给 Codex 并开始执行'}
+              </button>
+              <button
+                className="btn btn-secondary btn-sm"
                 onClick={onSubmitReq}
                 disabled={!reqText.trim()}
               >
-                保存需求文本
+                仅保存需求
               </button>
+              {reviewTasks.length > 0 && (
+                <span className="muted">请先在上方评审当前待确认小任务</span>
+              )}
               {reqMsg && <span className="muted">{reqMsg}</span>}
             </div>
           </section>
@@ -715,7 +945,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
               </div>
             )}
             {task_list.length === 0 ? (
-              <p className="muted">暂无任务，用右上角表单添加或点击「自动执行当前阶段」</p>
+              <p className="muted">暂无任务，输入需求并点击「发送给 Codex 并开始执行」后自动编排</p>
             ) : taskView === 'dag' ? (
               <TaskDagView tasks={task_list} onSelectTask={setSelectedTask} />
             ) : (
@@ -978,15 +1208,20 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             {selectedTask.status === 'review' && (
               <button
                 className="btn btn-primary"
-                onClick={() => runTaskAction(acceptTask, selectedTask.id)}
+                disabled={busyTaskId === selectedTask.id}
+                onClick={() => onAcceptTask(selectedTask.id)}
               >
-                通过
+                {busyTaskId === selectedTask.id ? '合并并推进中…' : '通过并执行下一步'}
               </button>
             )}
             {(selectedTask.status === 'review' ||
               selectedTask.status === 'completed' ||
               selectedTask.status === 'failed') && (
-              <button className="btn btn-danger" onClick={() => onRejectTask(selectedTask)}>
+              <button
+                className="btn btn-danger"
+                disabled={busyTaskId === selectedTask.id}
+                onClick={() => openRejectModal(selectedTask)}
+              >
                 打回重做
               </button>
             )}
@@ -1034,6 +1269,75 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
             <EventTimeline events={allEvents} />
           )}
         </Drawer>
+      )}
+
+      {/* 打回重做弹窗 */}
+      {rejectModalTask && (
+        <div className="modal-backdrop" onClick={closeRejectModal}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>打回重做</h3>
+                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                  #{rejectModalTask.id} {rejectModalTask.name}
+                  {rejectModalTask.status === 'review' ? '（将保留已有代码，让 Codex 原地修改）' : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={closeRejectModal}
+                disabled={submittingReject}
+              >
+                关闭
+              </button>
+            </div>
+            <form onSubmit={onConfirmReject} className="modal-body">
+              <div className="modal-label">常用快捷意见（点击追加）</div>
+              <div className="preset-chips">
+                {REJECT_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className="preset-chip"
+                    onClick={() => appendRejectPreset(preset)}
+                  >
+                    + {preset}
+                  </button>
+                ))}
+              </div>
+              <label className="modal-label" htmlFor="reject-reason-input">
+                具体修改要求
+              </label>
+              <textarea
+                id="reject-reason-input"
+                className="req-textarea modal-textarea"
+                rows={4}
+                autoFocus
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="请描述需要 Codex 调整或补充的内容，例如：为每个 API 函数和关键事务逻辑补齐详细中文注释…"
+              />
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={closeRejectModal}
+                  disabled={submittingReject}
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-danger"
+                  disabled={submittingReject || !rejectReason.trim()}
+                >
+                  {submittingReject ? '提交中…' : '确认打回并让 Codex 重做'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

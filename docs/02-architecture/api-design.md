@@ -126,8 +126,9 @@
 | GET | `/templates/match` | 模板匹配（`?technology_type=&language=&framework=`）|
 | POST | `/tasks/{id}/cancel` | 取消任务（V0.4-04 已实现）|
 | POST | `/tasks/{id}/pause` | 暂停任务（V0.4-04 已实现）|
-| POST | `/tasks/{id}/accept` | 任务级验收通过（review → completed）✅ V0.5 |
-| POST | `/tasks/{id}/reject` | 任务级打回重做（body `{reason}`，→ pending）✅ V0.5 |
+| POST | `/tasks/{id}/accept` | 任务级验收通过（合并 Worktree、同步产物、review → completed；`?auto_continue=true` 自动推进并启动下一步）✅ V1.0 |
+| POST | `/tasks/{id}/reject` | 任务级打回重做（body `{reason}`，清理脏 Worktree → pending；`?auto_continue=true` 自动按意见重做）✅ V1.0 |
+| GET | `/tasks/{id}/review-preview` | 待评审小任务变更文件预览与最新执行汇报 ✅ V1.0 |
 | POST | `/tasks/{id}/resume` | 恢复暂停的任务（V0.4-04 已实现）|
 | POST | `/agents/{id}/cancel` | 取消 AgentRun（V0.4-04 已实现）|
 | GET | `/agents/{id}/logs` | 分页读取 AgentRun 原始 JSONL 日志（`?offset=0&limit=200`，已脱敏）✅ V1.0 |
@@ -172,7 +173,9 @@
 
 | 方法 | 路径 | 描述 |
 |------|------|------|
-| POST | `/projects/{id}/drive` | 驱动工作流执行一步（`?use_mock=true` 可用 Mock 闭环执行器跑通全阶段）✅ V1.0 |
+| POST | `/projects/{id}/drive` | 驱动工作流执行一步（`?use_mock=true` 可用 Mock 闭环执行器跑通全阶段；遇待评审小任务强制暂停）✅ V1.0 |
+| POST | `/projects/{id}/drive/start` | 后台非阻塞启动自动编排（每个小任务完成后强制暂停推送评审）✅ V1.0 |
+| POST | `/projects/{id}/drive/stop` | 停止后台自动编排并尝试中断活跃执行 ✅ V1.0 |
 | POST | `/projects/{id}/tasks/from-plan` | 从工作区 `docs/plan/tasks.json` 校验并幂等导入任务 DAG ✅ V1.0 |
 | POST | `/projects/{id}/recover` | 恢复项目下所有 `failed` 任务为 `pending` ✅ V1.0 |
 | POST | `/projects/{id}/stage-report` | 生成标准化阶段报告 `docs/delivery/stage-report-<stage>.md` ✅ V1.0 |

@@ -8,12 +8,53 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 
 from sqlalchemy.orm import Session
 
 from models.database import DocumentArtifact, Event, Project
 
 RAW_DIR = "docs/requirements/raw"
+
+_GIT_IDENTITY = [
+    "-c", "user.name=AI Project Delivery Platform",
+    "-c", "user.email=platform@local",
+]
+
+
+def commit_requirement_paths(
+    root: Path,
+    rel_paths: list[str] | None = None,
+    message: str = "chore(requirements): 提交原始需求材料",
+) -> bool:
+    """把工作区 docs/requirements/raw 下的未提交需求材料自动提交到 HEAD。
+
+    目的：确保后续为任务创建的 Git Worktree（基于 HEAD）必然能看到原始需求文件。
+    任何 git 异常安全返回 False，不阻断主流程。
+    """
+    if not root or not (root / ".git").exists():
+        return False
+    targets = [p for p in (rel_paths or [RAW_DIR]) if p]
+    try:
+        status = subprocess.run(
+            ["git", "-C", str(root), "status", "--porcelain", "--", *targets],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        if status.returncode != 0 or not status.stdout.strip():
+            return False
+        add_cp = subprocess.run(
+            ["git", "-C", str(root), "add", "--", *targets],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        if add_cp.returncode != 0:
+            return False
+        commit_cp = subprocess.run(
+            ["git", "-C", str(root), *_GIT_IDENTITY, "commit", "-q", "-m", message, "--", *targets],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        return commit_cp.returncode == 0
+    except (FileNotFoundError, OSError, subprocess.SubprocessError):
+        return False
 
 
 def _register_artifact(db: Session, project: Project, file_path: str, name: str) -> DocumentArtifact:
@@ -44,6 +85,7 @@ def save_requirement_text(db: Session, project: Project, text: str) -> str:
     target = root / rel
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
+    commit_requirement_paths(root, [rel], "chore(requirements): 提交原始需求文本")
 
     _register_artifact(db, project, rel, "原始需求（文本）")
     db.add(Event(
@@ -65,6 +107,7 @@ def save_requirement_file(db: Session, project: Project, filename: str, content:
     target = root / rel
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(content)
+    commit_requirement_paths(root, [rel], f"chore(requirements): 上传需求文档 {safe_name}")
 
     _register_artifact(db, project, rel, Path(safe_name).stem)
     db.add(Event(
