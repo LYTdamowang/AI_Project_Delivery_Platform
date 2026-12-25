@@ -38,8 +38,8 @@
 
 | 条目 | 状态 | 实现 | 测试 |
 |------|------|------|------|
-| 通过程序化接口调用 Codex（codex exec / SDK） | ◐ | `CodexCLIExecutor` 已封装 `codex exec --json`；待安装 CLI 后本机实测（`sdk` 仍未实现）| test_bugfix_security_concurrency_codex |
-| ChatGPT Plus 账号驱动 | ◐ | 设置页 + `check_cli_status` + `POST /settings/codex/test`；待本机安装 CLI 登录实测 | test_v04_codex_settings、test_bugfix_security_concurrency_codex |
+| 通过程序化接口调用 Codex（codex exec / SDK） | ◐ | 已按决策统一切换为 `CodexAppServerExecutor`（`codex app-server` 双向 JSON-RPC 2.0，停用 `cli`/`sdk`）；真实 stdio 协议测试已通过，待本机安装 CLI 实测 | test_codex_app_server |
+| ChatGPT Plus 账号驱动 | ◐ | 设置页 + `check_cli_status` + `POST /settings/codex/test` + `GET /settings/codex/quota` 额度看板；待本机安装 CLI 登录实测 | test_v04_codex_settings、test_codex_app_server |
 | 额度触达 QUOTA_HIT 等待 | ✅ | scheduler | test_v02_scheduler |
 | AC-03-3 未登录明确提示 | ✅ | `CodexCLIExecutor` 与设置页均明确提示安装/登录命令 | test_v04_codex_settings、test_bugfix_security_concurrency_codex |
 | AgentExecutor 抽象 | ✅ | core/interfaces.py、executors/ | test_v01_workspace |
@@ -117,7 +117,7 @@
 | 执行历史 | ◐ | 事件可回放；仪表盘右侧 Agent 执行记录面板 + 日志抽屉 | test_v10_driver_and_logs |
 | 模板中心 / 规则中心 / Agent 监控 | ❌ | 未实现 | — |
 | 暂停 / 恢复 / 终止 / 打回重跑 | ✅ | pause/resume/cancel/reject | test_v04_realtime、test_v05_task_model |
-| 审批高风险操作 | ❌ | 未实现 | — |
+| 审批高风险操作 | ✅ | `ApprovalBroker` + `/approvals` + `/approvals/{id}/resolve` + 项目详情页审批面板（对接 `codex app-server`）| test_codex_app_server |
 | 人工确认代码差异 | ◐ | PR review API；无 UI | test_v02_pr_flow |
 | 从失败节点恢复工作流 | ✅ | `POST /projects/{id}/recover` + 前端「恢复失败任务」按钮 | test_v10_recovery_delivery_metrics |
 | 日志脱敏 | ✅ | `utils/redact.py`（接入 Scheduler._emit 与 run_logger）| test_v10_driver_and_logs |

@@ -114,14 +114,15 @@ class TestMockExecutor:
     def test_get_executor_mock(self):
         assert isinstance(get_executor("mock"), MockExecutor)
 
-    def test_get_executor_cli_returns_codex_cli(self):
-        """CodexCLIExecutor 已按官方 CLI 非交互接口封装；sdk 仍抛 NotImplementedError"""
-        from executors import CodexCLIExecutor
+    def test_get_executor_app_server(self):
+        """2026-12-25 决策：平台统一采用 codex app-server，cli/sdk 已停用"""
+        from executors import CodexAppServerExecutor
 
-        assert isinstance(get_executor("cli"), CodexCLIExecutor)
-        with pytest.raises(NotImplementedError) as exc:
-            get_executor("sdk")
-        assert "TBD-04" in str(exc.value)
+        assert isinstance(get_executor("app_server"), CodexAppServerExecutor)
+        for deprecated in ("cli", "sdk"):
+            with pytest.raises(ValueError) as exc:
+                get_executor(deprecated)
+            assert "app_server" in str(exc.value)
 
     def test_get_executor_unknown(self):
         with pytest.raises(ValueError):

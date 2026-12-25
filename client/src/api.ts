@@ -1,5 +1,7 @@
 import type {
+  ApprovalRequestItem,
   ArtifactContent,
+  CodexQuotaDashboard,
   CodexSettings,
   CodexTestResult,
   DriveStepResult,
@@ -185,6 +187,7 @@ export function updateCodexSettings(
     auth_mode: string;
     cli_path: string;
     executor: string;
+    approval_policy: string;
     max_concurrency: number;
     api_key: string;
   }>,
@@ -199,5 +202,25 @@ export function updateCodexSettings(
 export function testCodexConnection(runPing = false): Promise<CodexTestResult> {
   return request<CodexTestResult>(`${BASE}/settings/codex/test?run_ping=${runPing}`, {
     method: 'POST',
+  });
+}
+
+export function fetchCodexQuota(): Promise<CodexQuotaDashboard> {
+  return request<CodexQuotaDashboard>(`${BASE}/settings/codex/quota`);
+}
+
+export function fetchPendingApprovals(projectId?: number): Promise<ApprovalRequestItem[]> {
+  const query = projectId !== undefined ? `?project_id=${projectId}` : '';
+  return request<ApprovalRequestItem[]>(`${BASE}/approvals${query}`);
+}
+
+export function resolveApproval(
+  approvalId: string,
+  decision: 'accept' | 'acceptForSession' | 'decline',
+): Promise<unknown> {
+  return request(`${BASE}/approvals/${encodeURIComponent(approvalId)}/resolve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision }),
   });
 }

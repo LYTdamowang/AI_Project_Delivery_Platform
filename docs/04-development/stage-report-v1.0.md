@@ -39,8 +39,8 @@
 - 新增测试：
   - `server/tests/test_v10_driver_and_logs.py`（8 用例，含 `initializing → completed` 端到端 Mock 全闭环）
   - `server/tests/test_v10_recovery_delivery_metrics.py`（5 用例）
-- 后端全量测试：`207 passed, 1 warning in 132.28s`（全部通过；Pydantic v1 `class Config` 警告已消除，仅余 Starlette `TestClient` 的 `anyio.abc.BlockingPortal` 提示）。
-- 前端类型检查与构建：`npm run build` 通过（`tsc --noEmit && vite build`，1.61s）。
+- 后端全量测试：`212 passed, 1 warning in 242.15s`（含 `test_codex_app_server.py` 6 个真实 stdio JSON-RPC 2.0 集成测试；Pydantic v1 `class Config` 警告已消除）。
+- 前端类型检查与构建：`npm run build` 通过（`tsc --noEmit && vite build`，2.84s）。
 
 - **追加（2026-12-25 Bug 全量修复 + CodexCLIExecutor）**：
   - 安全加固（#1/#2/#10/#14）：产物路径遍历拦截（403）与重复 `router` 清理、图片 `?inline=true` 预览；`SubprocessQualityRunner` 禁用 `shell=True` 并拦截 Shell 操作符；Adapter `/detect` 与 `/verify` 限制 `workspaces/` 内；`cli_path` 白名单 + `runtime_settings.json` 0600 权限；`PATCH /projects/{id}` 禁止跳过状态机（409）；GitHub 敏感扫描增加私钥头与 `.env` 文件。
@@ -49,12 +49,22 @@
   - 真实 Codex 接入（#11）：新建 `CodexCLIExecutor`（`codex exec --json` + JSONL 解析 + `QUOTA_HIT` 识别 + 超时/取消），`POST /settings/codex/test` 连通性测试；设置页支持切换 `cli`/`mock-demo`/`mock` 与测试连接/Ping。
   - 前端修复（#5/#13）：图片产物直接 `<img>` 预览；操作自动清旧错误；SSE 仅依赖 `[projectId]` 并真实展示连接态；并列「用当前执行器执行一步」与「Mock 闭环演练」按钮。
   - 测试与文档：更新 `test_v01_api.py` / `test_v01_workspace.py` / `test_v03_adapters.py`，新增 `test_bugfix_security_concurrency_codex.py`（17 用例）；清理 `conftest.py` 临时库；统一 `README.md`。
+- **追加（2026-12-25 正式切换至 `codex app-server`）**：
+  - 按用户正式审批决策（更新 [ADR-002](../02-architecture/adr/ADR-002-agent-executor-abstraction.md)），移除 `codex_cli.py`，停用 `cli`/`sdk`，默认执行器切换为 `app_server`。
+  - 新增 `server/src/executors/codex_app_server.py`（`CodexAppServerClient` + `CodexAppServerExecutor`）：双向 JSON-RPC 2.0 over stdio、握手、会话创建/恢复、流式 delta/item 回调、`turn/interrupt` 取消、`QUOTA_HIT` 识别、`account/rateLimits/read` 实时额度查询。
+  - 新增高风险操作双向审批中心：`server/src/services/approvals.py` + `server/src/api/approval.py`（`GET /approvals`、`POST /approvals/{id}/resolve`）+ 项目详情页审批面板（`approval.required` / `approval.resolved`）。
+  - 新增 Codex 额度与用量看板：`GET /api/v1/settings/codex/quota` + 设置页看板面板（当前并发占用、今日/近 7 天/累计 Token、官方实时额度快照、按项目排行、`quota.hit` 记录）。
+  - 新增真实子进程 stdio JSON-RPC 集成测试 `server/tests/test_codex_app_server.py`（6 用例）。
+- **追加（2026-12-25 Windows `codex-cli 0.180.0` 实测与兼容性修复）**：
+  - `CodexAppServerClient` 改为 `subprocess.Popen` + 后台 daemon 读线程 + `loop.call_soon_threadsafe` + `threading.Lock`，解决 Windows `uvicorn --reload`（`SelectorEventLoop`）下 `create_subprocess_exec` 抛出空消息 `NotImplementedError()` 的问题，并补齐异常非空格式化与 Windows 停止清理逻辑。
+  - 适配 `codex app-server 0.180.0` 真实协议：支持嵌套 `thread/tokenUsage/updated`（`params.tokenUsage.total.inputTokens` / `outputTokens`），并缓存 `account/rateLimits/updated` 通知。
+  - 修复 `test_connection` 临时目录清理顺序（先 `executor.shutdown()` 再 `shutil.rmtree`），避免 Windows `WinError 32`。
+  - 前端 `SettingsPage.tsx` 升级官方实时额度可视化进度条（套餐类型、可用状态、Credits、主/次窗口剩余/已用百分比与重置时间，原始 JSON 默认折叠）。
+  - 验证结果：目标后端测试 `test_codex_app_server.py` + `test_bugfix_security_concurrency_codex.py` → `22 passed, 1 warning in 19.99s`；前端 `npm run build` 通过（`2.20s`）；本机直连 `GET /api/v1/settings/codex/quota` 返回 `live_rate_limits.available: true`，`POST /api/v1/settings/codex/test?run_ping=true` 返回 `ok: true`、`reply: "OK"`。
 
 ## 待后续处理（依赖外部条件或已延期项）
 
-- 真实 `CodexCLIExecutor`（待 TBD-04 按官方文档核实参数与事件格式）
 - 公司内部模板库与五层规则（待 OPEN-01/02）
-- 此前审计发现的安全与并发 bug（按用户要求排期在第一版之后集中修复）
 - 前端新视图浏览器截图存档（本轮未执行 Playwright 截图脚本）
 
 ## 门禁检查
@@ -62,8 +72,8 @@
 | 条件 | 状态 | 说明 |
 |------|------|------|
 | 本阶段必需产物齐全 | ✅ | 日志脱敏、工作流驱动、断点恢复、交付包、指标评估、DAG 图与前端按钮全部落地 |
-| 测试已运行并有报告（无 UI 阶段标「不适用」） | ✅ | 后端 `207 passed, 1 warning`，前端 `npm run build` 通过 |
-| 相关文档已同步更新 | ✅ | 已更新 `api-design.md`、`event-model.md`、`coverage-matrix.md`、`PROJECT_STATUS.md` |
-| 无未解决的阻塞问题 | ✅ | 第一版 Mock 闭环已完整跑通；外部依赖项均标注 TODO/TBD |
+| 测试已运行并有报告（无 UI 阶段标「不适用」） | ✅ | 切换前全量 `212 passed, 1 warning`；Windows 联调修复后目标测试 `22 passed, 1 warning`，前端 `npm run build` 通过；真实 `Ping` 与实时额度查询均已实测通过 |
+| 相关文档已同步更新 | ✅ | 已更新 `ADR-002`、`api-design.md`、`event-model.md`、`coverage-matrix.md`、`PROJECT_STATUS.md` |
+| 无未解决的阻塞问题 | ✅ | 第一版 Mock 闭环及真实 `codex app-server` 握手/实时额度均已跑通；外部依赖项均标注 TODO/OPEN |
 
-**结论：✅ V1.0 第一版核心闭环完成，后续转入 Bug 修复与真实 Codex 执行器接入**
+**结论：✅ V1.0 第一版闭环、审计问题修复与 `codex app-server` 实测接入均已完成**

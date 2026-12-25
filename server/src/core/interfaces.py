@@ -51,7 +51,7 @@ class ExecutionResult:
 class AgentExecutor(Protocol):
     """
     AI 执行引擎接口。
-    实现类：MockExecutor（V0.1 测试用）、CodexCLIExecutor（TODO TBD-04）。
+    实现类：CodexAppServerExecutor（正式）、ArtifactProducingMockExecutor（演练）、MockExecutor（测试）。
     """
 
     async def execute(self, ctx: ExecutionContext) -> ExecutionResult:

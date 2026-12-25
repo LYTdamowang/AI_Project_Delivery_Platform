@@ -161,9 +161,12 @@
 | GET | `/workspaces/unregistered` | 列出 workspaces/ 下未登记为项目的文件夹（诊断用）✅ 已实现 |
 | POST | `/workspaces/import` | 手动把文件夹导入为项目（自动同步已覆盖常规场景）✅ 已实现 |
 | POST | `/workspaces/sync` | 显式触发 `workspaces/` 与数据库的双向同步 ✅ 已实现 |
-| GET | `/settings/codex` | 获取 Codex 账号/执行器配置 + CLI 登录状态/版本（不含 api_key 原文）✅ 已实现 |
-| PATCH | `/settings/codex` | 更新认证方式 / 执行器（`cli`/`mock-demo`/`mock`）/ CLI 路径（白名单）/ 并发上限 / API Key ✅ 已实现 |
-| POST | `/settings/codex/test` | 测试 Codex CLI 登录状态（`?run_ping=true` 发送只读测试指令）✅ 已实现 |
+| GET | `/settings/codex` | 获取 Codex App Server 配置 + 安装/登录状态/版本（不含 api_key 原文）✅ 已实现 |
+| PATCH | `/settings/codex` | 更新认证方式 / 执行器（`app_server`/`mock-demo`/`mock`）/ 审批策略 / 路径白名单 / 并发上限 / API Key ✅ 已实现 |
+| POST | `/settings/codex/test` | 测试 Codex 登录状态（`?run_ping=true` 发送 `codex app-server` 只读测试回合）✅ 已实现 |
+| GET | `/settings/codex/quota` | 额度与用量看板（官方 `account/rateLimits/read` 快照 + 本地今日/7天/总 Token + 项目排行 + `quota.hit`）✅ 已实现 |
+| GET | `/approvals` | 列出待人工审批的高风险操作请求（`?project_id=`）✅ 已实现 |
+| POST | `/approvals/{id}/resolve` | 提交人工审批决定（`accept` / `acceptForSession` / `decline`）✅ 已实现 |
 
 ### V0.5 / V1.0 — 闭环驱动、恢复、交付与指标
 

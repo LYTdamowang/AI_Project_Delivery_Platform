@@ -78,6 +78,8 @@
 | `human_review.required` | 需要人工确认 | warning | project |
 | `human_review.done` | 人工确认完成 | info | project |
 | `recovery.resumed` | 进程重启中断恢复 / 人工恢复失败任务 | warning | project |
+| `approval.required` | `codex app-server` 发起高风险操作审批请求 | warning | run |
+| `approval.resolved` | 人工完成高风险操作审批（accept / acceptForSession / decline） | info | run |
 
 ---
 

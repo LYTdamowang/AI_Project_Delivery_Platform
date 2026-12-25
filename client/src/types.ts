@@ -198,9 +198,10 @@ export interface StageCheck {
 export interface CodexSettings {
   auth_mode: string;
   cli_path: string;
+  executor: string;
+  approval_policy: string;
   max_concurrency: number;
   api_key_configured: boolean;
-  executor: string;
   status: {
     installed: boolean;
     authenticated: boolean;
@@ -216,6 +217,54 @@ export interface CodexTestResult {
   version: string;
   executor: string;
   reply: string;
+  rate_limits?: Record<string, unknown> | null;
   error: string;
   detail: string;
+}
+
+export interface QuotaBucket {
+  runs: number;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+}
+
+export interface CodexQuotaDashboard {
+  active_runs: number;
+  max_concurrency: number;
+  live_rate_limits: {
+    available: boolean;
+    message: string;
+    data: Record<string, unknown> | null;
+  };
+  today: QuotaBucket;
+  last_7d: QuotaBucket;
+  total: QuotaBucket;
+  by_project: {
+    project_id: number;
+    project_name: string;
+    runs: number;
+    input_tokens: number;
+    output_tokens: number;
+    total_tokens: number;
+  }[];
+  quota_hit_count: number;
+  recent_quota_hits: {
+    id: number;
+    project_id: number;
+    project_name: string;
+    task_id: number | null;
+    message: string | null;
+    created_at: string | null;
+  }[];
+}
+
+export interface ApprovalRequestItem {
+  approval_id: string;
+  run_id: number;
+  project_id: number;
+  task_id: number;
+  method: string;
+  params: Record<string, unknown>;
+  created_at: string;
 }

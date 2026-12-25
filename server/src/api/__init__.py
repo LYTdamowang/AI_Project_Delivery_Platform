@@ -7,7 +7,7 @@ from fastapi import APIRouter
 from api import (
     project, task, agent, event, artifact, template, scheduler, adapter,
     environment, component, quality, dashboard, stream, codex_settings,
-    workspace, requirement, workflow, delivery, metrics,
+    workspace, requirement, workflow, delivery, metrics, approval,
 )
 
 router = APIRouter()
@@ -32,6 +32,7 @@ router.include_router(requirement.router, prefix="/projects", tags=["requirement
 router.include_router(workflow.router, prefix="/projects", tags=["workflow"])
 router.include_router(delivery.router, prefix="/projects", tags=["delivery"])
 router.include_router(metrics.router, tags=["metrics"])
+router.include_router(approval.router, prefix="/approvals", tags=["approvals"])
 
 
 @router.get("/health")

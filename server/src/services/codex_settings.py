@@ -1,12 +1,12 @@
 """
-Codex 账号与执行器配置（V0.4 设置页 + V1.0 连接测试，FR-03 / ADR-003）
+Codex 账号、App Server 配置与额度看板服务（FR-03 / FR-10 / ADR-002 / ADR-003）
 
 配置来源：core.config.settings（env/.env）+ 本地覆盖文件 data/runtime_settings.json。
-仅保存 auth_mode / cli_path / executor / max_concurrency / api_key（可选后备）。
+仅保存 auth_mode / cli_path / executor / approval_policy / max_concurrency / api_key（可选后备）。
 安全约束：
 - cli_path 仅允许白名单内的 codex 可执行文件名（防任意程序执行）；
 - runtime_settings.json 写入后尽力收敛为仅当前用户可读写权限（0600）；
-- 不读取、不复制 Codex 的登录凭据文件（账号通过终端 `codex login` 登录，平台只复用登录态）。
+- 不读取、不复制 Codex 的登录凭据文件。
 """
 
 from __future__ import annotations
@@ -16,17 +16,26 @@ import os
 import shutil
 import subprocess
 import tempfile
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
+from typing import Any
+
+from sqlalchemy.orm import Session
 
 from core.config import settings
 from core.interfaces import ExecutionContext, ExecutionStatus
-from executors.codex_cli import CodexCLIExecutor
+from executors.codex_app_server import (
+    CodexAppServerExecutor,
+    get_shared_app_server_executor,
+)
+from models.database import AgentRun, Event, Project
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_STORE_PATH = _REPO_ROOT / "server" / "data" / "runtime_settings.json"
 
 _ALLOWED_AUTH_MODES = {"chatgpt", "api_key"}
-_ALLOWED_EXECUTORS = {"cli", "mock-demo", "mock"}
+_ALLOWED_EXECUTORS = {"app_server", "mock-demo", "mock"}
+_ALLOWED_APPROVAL_POLICIES = {"on-request", "never", "untrusted"}
 _ALLOWED_CLI_NAMES = {"codex", "codex.exe", "codex.cmd", "codex.bat"}
 
 
@@ -45,8 +54,16 @@ def _validate_cli_path(raw: str) -> str:
     return cleaned
 
 
+def _to_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
+
+
 class CodexSettingsService:
-    """读写 Codex 运行时设置（覆盖 env 默认值并持久化到本地 JSON）"""
+    """读写 Codex App Server 运行时设置、测试连接与额度看板聚合。"""
 
     def __init__(self, path: Path | str | None = None) -> None:
         self.path = Path(path) if path is not None else Path(DEFAULT_STORE_PATH)
@@ -75,8 +92,10 @@ class CodexSettingsService:
             settings.codex_auth_mode = data["auth_mode"]
         if "cli_path" in data:
             settings.codex_cli_path = data["cli_path"]
-        if "executor" in data:
+        if "executor" in data and data["executor"] in _ALLOWED_EXECUTORS:
             settings.codex_executor = data["executor"]
+        if "approval_policy" in data and data["approval_policy"] in _ALLOWED_APPROVAL_POLICIES:
+            settings.codex_approval_policy = data["approval_policy"]
         if "max_concurrency" in data:
             settings.codex_max_concurrency = data["max_concurrency"]
         if "api_key" in data:
@@ -89,7 +108,7 @@ class CodexSettingsService:
     # ─── 状态检测与连通性测试 ───────────────────────────────────────────────
 
     def check_cli_status(self) -> dict:
-        """检测 codex CLI 是否安装、版本及登录状态。"""
+        """检测 codex 可执行文件是否安装、版本及登录状态。"""
         exe = settings.codex_cli_path or "codex"
         found = shutil.which(exe) or (exe if Path(exe).is_file() else None)
         if not found:
@@ -97,7 +116,7 @@ class CodexSettingsService:
                 "installed": False,
                 "authenticated": False,
                 "version": "",
-                "message": "未检测到 codex CLI。请先在终端执行 `npm install -g @openai/codex`，再执行 `codex login` 登录。",
+                "message": "未检测到 codex 可执行文件。请先在终端执行 `npm install -g @openai/codex`，再执行 `codex login` 登录。",
             }
 
         version = ""
@@ -145,24 +164,34 @@ class CodexSettingsService:
             }
 
     async def test_connection(self, run_ping: bool = False) -> dict:
-        """测试 Codex CLI 安装/登录状态，可选在临时目录以只读沙箱发送一条测试指令。"""
+        """测试 Codex App Server 安装/登录状态，可选发送一次只读 JSON-RPC 握手与测试回合。"""
         status = self.check_cli_status()
-        result = {
-            "ok": bool(status["installed"] and (status["authenticated"] or settings.codex_auth_mode == "api_key" and settings.codex_api_key)),
+        authed_ok = bool(
+            status["installed"]
+            and (status["authenticated"] or (settings.codex_auth_mode == "api_key" and settings.codex_api_key))
+        )
+        result: dict[str, Any] = {
+            "ok": authed_ok,
             "installed": status["installed"],
             "authenticated": status["authenticated"],
             "version": status.get("version", ""),
             "executor": settings.codex_executor,
             "reply": "",
+            "rate_limits": None,
             "error": "",
             "detail": status["message"],
         }
 
-        if not run_ping or not result["ok"]:
+        if not run_ping or not authed_ok:
             return result
 
-        executor = CodexCLIExecutor(sandbox_mode="read-only", timeout_seconds=60)
-        with tempfile.TemporaryDirectory(prefix="codex_ping_") as tmpdir:
+        executor = CodexAppServerExecutor(
+            sandbox_mode="read-only",
+            approval_policy="never",
+            timeout_seconds=60,
+        )
+        tmpdir = tempfile.mkdtemp(prefix="codex_app_ping_")
+        try:
             ctx = ExecutionContext(
                 run_id=0,
                 project_id=0,
@@ -172,17 +201,104 @@ class CodexSettingsService:
                 agent_type="connection_test",
             )
             exec_res = await executor.execute(ctx)
+            limits = await executor.read_rate_limits()
+            if limits.get("available"):
+                result["rate_limits"] = limits.get("data")
+        finally:
+            await executor.shutdown()
+            shutil.rmtree(tmpdir, ignore_errors=True)
 
         result["ok"] = exec_res.status == ExecutionStatus.COMPLETED
         result["reply"] = exec_res.output
         result["error"] = exec_res.error_message
         if exec_res.status == ExecutionStatus.QUOTA_HIT:
-            result["detail"] = "已连通 Codex，但当前账号额度或速率已达上限（QUOTA_HIT）"
+            result["detail"] = "已连通 codex app-server，但当前账号额度或速率已达上限（QUOTA_HIT）"
         elif result["ok"]:
-            result["detail"] = "Codex 连接与只读指令测试成功"
+            result["detail"] = "codex app-server 握手与只读测试回合成功"
         else:
             result["detail"] = exec_res.error_message or f"执行失败（{exec_res.status.value}）"
         return result
+
+    async def get_quota_dashboard(self, db: Session, executor: CodexAppServerExecutor | None = None) -> dict[str, Any]:
+        """汇总官方 `account/rateLimits/read` 实时额度快照与本地数据库用量统计。"""
+        exec_inst = executor or get_shared_app_server_executor()
+        live_limits = await exec_inst.read_rate_limits()
+
+        now = datetime.now(UTC)
+        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        seven_days_ago = now - timedelta(days=7)
+
+        runs = db.query(AgentRun).all()
+        projects = {p.id: p.name for p in db.query(Project).all()}
+
+        def _agg(subset: list[AgentRun]) -> dict[str, int]:
+            in_t = sum(int(r.input_tokens or 0) for r in subset)
+            out_t = sum(int(r.output_tokens or 0) for r in subset)
+            return {
+                "runs": len(subset),
+                "input_tokens": in_t,
+                "output_tokens": out_t,
+                "total_tokens": in_t + out_t,
+            }
+
+        today_runs = [r for r in runs if (_to_utc(r.created_at) or now) >= today_start]
+        week_runs = [r for r in runs if (_to_utc(r.created_at) or now) >= seven_days_ago]
+        active_runs = sum(1 for r in runs if r.status == "running")
+
+        by_proj: dict[int, dict[str, Any]] = {}
+        for r in runs:
+            entry = by_proj.setdefault(
+                r.project_id,
+                {
+                    "project_id": r.project_id,
+                    "project_name": projects.get(r.project_id, f"项目 #{r.project_id}"),
+                    "runs": 0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "total_tokens": 0,
+                },
+            )
+            in_t = int(r.input_tokens or 0)
+            out_t = int(r.output_tokens or 0)
+            entry["runs"] += 1
+            entry["input_tokens"] += in_t
+            entry["output_tokens"] += out_t
+            entry["total_tokens"] += in_t + out_t
+
+        by_project_list = sorted(
+            by_proj.values(),
+            key=lambda x: (-x["total_tokens"], -x["runs"]),
+        )[:10]
+
+        quota_events = (
+            db.query(Event)
+            .filter(Event.event_type == "quota.hit")
+            .order_by(Event.id.desc())
+            .all()
+        )
+        recent_quota_hits = [
+            {
+                "id": e.id,
+                "project_id": e.project_id,
+                "project_name": projects.get(e.project_id, f"项目 #{e.project_id}"),
+                "task_id": e.task_id,
+                "message": e.message,
+                "created_at": e.created_at.isoformat() if e.created_at else None,
+            }
+            for e in quota_events[:10]
+        ]
+
+        return {
+            "active_runs": active_runs,
+            "max_concurrency": settings.codex_max_concurrency,
+            "live_rate_limits": live_limits,
+            "today": _agg(today_runs),
+            "last_7d": _agg(week_runs),
+            "total": _agg(runs),
+            "by_project": by_project_list,
+            "quota_hit_count": len(quota_events),
+            "recent_quota_hits": recent_quota_hits,
+        }
 
     # ─── 对外接口 ───────────────────────────────────────────────────────────
 
@@ -191,9 +307,10 @@ class CodexSettingsService:
         return {
             "auth_mode": settings.codex_auth_mode,
             "cli_path": settings.codex_cli_path,
+            "executor": settings.codex_executor,
+            "approval_policy": settings.codex_approval_policy,
             "max_concurrency": settings.codex_max_concurrency,
             "api_key_configured": bool(settings.codex_api_key),
-            "executor": settings.codex_executor,
             "status": self.check_cli_status(),
         }
 
@@ -210,8 +327,14 @@ class CodexSettingsService:
         if payload.get("executor") is not None:
             ex = str(payload["executor"]).strip()
             if ex not in _ALLOWED_EXECUTORS:
-                raise CodexSettingsError("executor 只能是 cli、mock-demo 或 mock")
+                raise CodexSettingsError("executor 只能是 app_server、mock-demo 或 mock（不再使用 cli/sdk）")
             changes["executor"] = ex
+
+        if payload.get("approval_policy") is not None:
+            policy = str(payload["approval_policy"]).strip()
+            if policy not in _ALLOWED_APPROVAL_POLICIES:
+                raise CodexSettingsError("approval_policy 只能是 on-request、never 或 untrusted")
+            changes["approval_policy"] = policy
 
         if payload.get("cli_path") is not None:
             changes["cli_path"] = _validate_cli_path(payload["cli_path"])

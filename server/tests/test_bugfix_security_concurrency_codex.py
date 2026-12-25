@@ -25,7 +25,7 @@ from sqlalchemy.orm import sessionmaker
 
 from core.config import settings
 from core.interfaces import ExecutionContext, ExecutionResult, ExecutionStatus
-from executors.codex_cli import CodexCLIExecutor, parse_codex_jsonl
+from executors.codex_app_server import CodexAppServerExecutor
 from services import codex_settings
 from services.quality import SubprocessQualityRunner
 from services.scheduler import Scheduler, _select_parallel_batch
@@ -282,34 +282,11 @@ class TestSchedulerAndWorktreeFixes:
         assert not (ws / ".git" / "MERGE_HEAD").exists()
 
 
-class TestCodexCliExecutor:
-    def test_parse_codex_jsonl(self):
-        lines = [
-            json.dumps({"type": "thread.started", "thread_id": "t1"}),
-            json.dumps({
-                "type": "item.completed",
-                "item": {"type": "agent_message", "text": "OK from codex"},
-            }),
-            json.dumps({
-                "type": "item.completed",
-                "item": {"type": "file_change", "changes": [{"path": "src/a.py"}]},
-            }),
-            json.dumps({
-                "type": "turn.completed",
-                "usage": {"input_tokens": 111, "output_tokens": 22},
-            }),
-        ]
-        out, files, in_tok, out_tok, events = parse_codex_jsonl("\n".join(lines))
-        assert out == "OK from codex"
-        assert files == ["src/a.py"]
-        assert in_tok == 111
-        assert out_tok == 22
-        assert len(events) == 4
-
+class TestCodexAppServerBasics:
     @pytest.mark.asyncio
     async def test_execute_returns_hint_when_cli_missing(self, monkeypatch, tmp_path):
-        ex = CodexCLIExecutor(cli_path="codex")
-        monkeypatch.setattr("executors.codex_cli.shutil.which", lambda _: None)
+        ex = CodexAppServerExecutor(cli_path="codex")
+        monkeypatch.setattr("executors.codex_app_server.shutil.which", lambda _: None)
         ctx = ExecutionContext(1, 1, 1, str(tmp_path), "hi", "dev_agent")
         res = await ex.execute(ctx)
         assert res.status == ExecutionStatus.FAILED

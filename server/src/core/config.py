@@ -34,11 +34,12 @@ class Settings(BaseSettings):
     # 数据库配置（默认固定为仓库 server/data/app.db 绝对路径，避免受启动 cwd 影响）
     database_url: str = Field(default=f"sqlite:///{_DEFAULT_DB_PATH}")
 
-    # Codex 执行配置
-    codex_executor: str = Field(default="cli")  # cli | mock-demo | mock | sdk
+    # Codex 执行配置（统一采用 codex app-server，见 ADR-002）
+    codex_executor: str = Field(default="app_server")  # app_server | mock-demo | mock
     codex_cli_path: str = Field(default="codex")
     codex_sandbox_mode: str = Field(default="workspace-write")
-    codex_auth_mode: str = Field(default="chatgpt")  # chatgpt（复用 codex login 的 Plus 账号登录态，默认）| api_key
+    codex_approval_policy: str = Field(default="on-request")  # on-request | never | untrusted
+    codex_auth_mode: str = Field(default="chatgpt")  # chatgpt（复用 codex login 登录态，默认）| api_key
     codex_api_key: Optional[str] = Field(default=None)  # 仅 codex_auth_mode=api_key 时使用
     codex_max_concurrency: int = Field(default=1)  # 受 Plus 用量上限约束
 

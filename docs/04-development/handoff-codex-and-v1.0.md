@@ -6,6 +6,10 @@
 
 ---
 
+> **重要更新（2026-12-25）**：用户已正式审批决策：**平台统一采用 `codex app-server`（双向 JSON-RPC 2.0 over stdio），不再使用 `cli`（`codex exec`）与 `sdk`**。原 `codex_cli.py` 已移除，已替换为 `server/src/executors/codex_app_server.py`，并配套落地高风险操作双向审批中心（`/approvals`）与额度/用量看板（`/settings/codex/quota`）。以下历史对比仅供决策追溯。
+
+---
+
 ## 1. 当前仓库与分支现状对齐
 
 | 项目 | 状态 |

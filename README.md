@@ -28,7 +28,7 @@ AI_Project_Delivery_Platform/
 
 - 前端：React + TypeScript + Vite
 - 后端：Python 3.11+ / FastAPI / SQLAlchemy 2.x / SQLite（WAL + 外键约束）
-- AI 执行：Codex CLI（`codex exec --json`）/ Mock 闭环演练执行器
+- AI 执行：`codex app-server`（双向 JSON-RPC 2.0，支持流式事件/高风险审批/实时额度查询）/ Mock 闭环演练执行器
 - 版本控制：Git + Worktree
 - 浏览器自动化：Playwright
 
@@ -65,7 +65,7 @@ npm run build                      # 类型检查 + 生产构建
 
 ### 3. 连接本机 Codex 账号（可选）
 
-平台默认使用 `codex_executor=cli` 并复用本机 Codex CLI 登录态：
+平台默认使用 `codex_executor=app_server`（`codex app-server` 双向 JSON-RPC 2.0），复用本机登录态：
 
 ```powershell
 npm install -g @openai/codex
@@ -73,4 +73,4 @@ codex login
 codex login status
 ```
 
-完成后打开前端 **「Codex 设置」** 页面，点击 **「测试连接（检查登录）」** 或 **「发一条只读测试指令（Ping）」** 即可验证。如需离线演练完整流程，也可在设置页将执行器切换为 `Mock 闭环演练`。
+完成后打开前端 **「Codex 设置」** 页面，即可查看 **额度与用量看板**、点击 **「测试连接（检查登录）」** 或 **「App Server 握手测试（Ping）」** 验证连通性；在项目详情页可直接处理 `codex app-server` 发起的高风险操作审批。如需离线演练完整流程，也可将执行器切换为 `Mock 闭环演练`。

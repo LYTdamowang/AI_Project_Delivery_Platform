@@ -20,6 +20,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from core.config import settings
+from core.database import SessionLocal
 from core.interfaces import AgentExecutor, ExecutionContext, ExecutionResult, ExecutionStatus
 from models.database import AgentRun, Event, Project, Task
 from services.pr_flow import PRFlowError, commit_all
@@ -271,7 +272,25 @@ class Scheduler:
             return []
         self.db.commit()
 
-        # 2) 真正并发执行：登记活跃执行器支持实时取消
+        # 2) 真正并发执行：登记活跃执行器支持实时取消 + 注入实时事件回调
+        def _make_on_event(pid: int, tid: int, rid: int, ws_path: str | None):
+            def _cb(kind: str, message: str, details: dict) -> None:
+                append_run_log(ws_path, rid, "info", kind, message, details)
+                if kind == "approval.required":
+                    with SessionLocal() as evt_db:
+                        evt_db.add(Event(
+                            project_id=pid,
+                            task_id=tid,
+                            agent_run_id=rid,
+                            event_type=kind,
+                            severity="warning",
+                            message=redact_text(message),
+                            details=redact_data(details),
+                            context={},
+                        ))
+                        evt_db.commit()
+            return _cb
+
         contexts = [
             ExecutionContext(
                 run_id=run.id,
@@ -283,6 +302,7 @@ class Scheduler:
                 extra={
                     "stage": task.stage,
                     "files_scope": list(task.files_scope or []),
+                    "on_event": _make_on_event(project.id, task.id, run.id, project.project_path),
                 },
             )
             for task, run, agent_type, workspace_path in prepared
@@ -416,11 +436,13 @@ class Scheduler:
         # 双层日志通道：原始事件与输出落盘到 runs/<run_id>.jsonl（统一脱敏）
         for raw in result.raw_events or []:
             if isinstance(raw, dict):
+                if raw.get("type") == "thread.started" and raw.get("thread_id"):
+                    run.codex_session_id = str(raw["thread_id"])
                 append_run_log(
                     project.project_path,
                     run.id,
                     str(raw.get("level", "debug")),
-                    str(raw.get("kind", raw.get("event_type", "agent.event"))),
+                    str(raw.get("kind", raw.get("method", raw.get("type", "agent.event")))),
                     str(raw.get("message", "")),
                     raw.get("details") if isinstance(raw.get("details"), dict) else raw,
                 )

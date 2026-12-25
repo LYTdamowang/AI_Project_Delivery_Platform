@@ -13,8 +13,8 @@
 | 01 需求分析 | ✅ | ✅ | FR-01~FR-11 含 AC 编号；OPEN-01~03 预留接口；OPEN-04 已确认 | [requirements-spec](docs/01-requirements/requirements-spec.md) · [open-questions](docs/01-requirements/open-questions.md) · [stage-report](docs/01-requirements/stage-report.md) |
 | 02 技术方案 | ✅ | ✅ | 7 份设计文档 + 5 份 ADR 产出；接口层含 TBD-04 未核实项标注；GAP-01 补偿完成 | [architecture](docs/02-architecture/architecture-overview.md) · [interfaces](docs/02-architecture/module-interfaces.md) · [data-model](docs/02-architecture/data-model.md) · [workflow](docs/02-architecture/workflow-design.md) · [events](docs/02-architecture/event-model.md) · [api](docs/02-architecture/api-design.md) · [ADR×5](docs/02-architecture/adr/ADR-001-sqlite-storage.md) · [stage-report](docs/02-architecture/stage-report.md) |
 | 03 UI 原型 | ⬜ | — | — | — |
-| 04 开发 | ◐ | — | V0.1~V0.4 完成；V0.5、V1.0 闭环及 14 项审计 Bug 全量修复 + `CodexCLIExecutor` 完成（207/207 测试通过） | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) · [stage-report-v0.3](docs/04-development/stage-report-v0.3.md) · [stage-report-v0.4](docs/04-development/stage-report-v0.4.md) · [stage-report-v0.5](docs/04-development/stage-report-v0.5.md) · [stage-report-v1.0](docs/04-development/stage-report-v1.0.md) |
-| 05 测试 | ◐ | — | 后端测试 207/207 通过（Pydantic v1 告警已消除）；前端构建通过；正式测试报告待落档 | 全部测试见 `server/tests/` |
+| 04 开发 | ◐ | — | V0.1~V0.4 完成；V0.5、V1.0 闭环、14 项审计 Bug 修复及统一 `codex app-server`（含双向审批、实时额度进度条及 Windows `0.180.0` 实测）完成 | [stage-report-v0.1](docs/04-development/stage-report-v0.1.md) · [stage-report-v0.2](docs/04-development/stage-report-v0.2.md) · [stage-report-v0.3](docs/04-development/stage-report-v0.3.md) · [stage-report-v0.4](docs/04-development/stage-report-v0.4.md) · [stage-report-v0.5](docs/04-development/stage-report-v0.5.md) · [stage-report-v1.0](docs/04-development/stage-report-v1.0.md) |
+| 05 测试 | ◐ | — | 切换前全量 212/212 通过；Windows 联调修复后目标测试 22/22 通过、前端构建通过、真实 `Ping`/`account/rateLimits/read` 实测通过；正式测试报告待落档 | 全部测试见 `server/tests/` |
 | 06 交付 | ⬜ | — | — | — |
 
 ---
@@ -92,7 +92,7 @@
 | GAP-02 | `ProjectStatus` 枚举缺少 `requirement_review`、`design_review`、`fixing` 三个状态 | FR-02 阶段状态机不完整 | ✅ 已修复 | `0dfc9b2` |
 | GAP-03 | `Task.depends_on` 无 DAG 环检测 | 创建循环依赖时不报错 | ✅ 已修复 | `0dfc9b2` |
 | GAP-04 | 测试共享 `data/app.db`，无隔离 | 测试间存在状态污染 | ✅ 已修复 | `0dfc9b2` |
-| GAP-05 | 主链路未打通：无需求输入、任务靠手工建、阶段停在初始化（前端无推进/验收入口）、无 Skills、未接 Codex | 与设计对话的核心交互模型不一致 | ◐ 修正中 | 见 `docs/02-architecture/closed-loop-correction.md`；已完成需求输入、阶段验收清单、任务级验收、并行 files_scope 策略、Worktree 隔离、Skills/prompt_builder、工作流自动驱动（Mock 全闭环）、DAG 图、产物按阶段分组、日志双层通道与脱敏；待做：CodexCLIExecutor（TBD-04） |
+| GAP-05 | 主链路未打通：无需求输入、任务靠手工建、阶段停在初始化（前端无推进/验收入口）、无 Skills、未接 Codex | 与设计对话的核心交互模型不一致 | ◐ 修正中 | 见 `docs/02-architecture/closed-loop-correction.md`；已完成需求输入、阶段验收清单、任务级验收、并行 files_scope 策略、Worktree 隔离、Skills/prompt_builder、工作流自动驱动（Mock 全闭环）、DAG 图、产物按阶段分组、日志双层通道与脱敏，以及统一 `codex app-server`（含 Windows `0.180.0` 握手与实时额度实测通过） |
 | GAP-06 | 验收标准未覆盖关键要求：FR 正文里的要求未逐条落成 AC（如 Worktree 隔离、Skills），把「组件写完」当「能力完成」，未做需求→实现覆盖对账 | 多条 FR 要求长期未实现而不自知 | ◐ 对账完成 | 已产出 `docs/01-requirements/coverage-matrix.md`（FR-01~11 逐条对账，✅约45 / ◐约20 / ❌约25），后续按矩阵补缺 |
 
 ---

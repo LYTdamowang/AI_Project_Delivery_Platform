@@ -1596,3 +1596,153 @@ button:disabled {
   background: var(--critical-soft);
   color: var(--critical-text);
 }
+
+/* ─── Codex App Server 审批条 & 额度看板 ─────────────────────────────────── */
+
+.approval-banner {
+  border-color: var(--warning-text);
+  background: var(--warning-soft);
+}
+
+.approval-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.approval-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+}
+
+.approval-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quota-live-box {
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+
+.quota-live-content {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quota-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.quota-window {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.quota-window-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.quota-remain.tone-good strong {
+  color: var(--good-text);
+}
+
+.quota-remain.tone-warning strong {
+  color: var(--warning-text);
+}
+
+.quota-remain.tone-critical strong {
+  color: var(--critical-text);
+}
+
+.quota-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--neutral-soft);
+  overflow: hidden;
+}
+
+.quota-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.quota-bar-fill.tone-good {
+  background: var(--good);
+}
+
+.quota-bar-fill.tone-warning {
+  background: var(--warning);
+}
+
+.quota-bar-fill.tone-critical {
+  background: var(--critical);
+}
+
+.quota-window-meta {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.quota-raw-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted);
+  user-select: none;
+}
+
+.quota-raw-details summary:hover {
+  color: var(--ink);
+}
+
+.quota-table-wrap {
+  overflow-x: auto;
+}
+
+.quota-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.quota-table th,
+.quota-table td {
+  border: 1px solid var(--hairline);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.quota-table th {
+  background: var(--surface-2);
+}
+
+.quota-hit-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

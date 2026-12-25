@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from core.config import settings
 from core.database import init_db, SessionLocal
 from api import router as api_router
+from executors import shutdown_shared_app_server
 from services.codex_settings import CodexSettingsService
 from services.recovery import recover_interrupted_runs
 from services.workspace_sync import sync_workspaces
@@ -42,7 +43,8 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # 关闭时
+    # 关闭时优雅停止共享的 codex app-server 子进程
+    await shutdown_shared_app_server()
     print("AI Project Delivery Platform 服务关闭")
 
 

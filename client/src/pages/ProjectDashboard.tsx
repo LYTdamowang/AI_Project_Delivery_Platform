@@ -7,6 +7,7 @@ import {
   createTask,
   driveProject,
   fetchEvents,
+  fetchPendingApprovals,
   fetchProjectMetrics,
   fetchProjectStatus,
   fetchStageCheck,
@@ -14,6 +15,7 @@ import {
   pauseTask,
   recoverProject,
   rejectTask,
+  resolveApproval,
   resumeTask,
   reviewProject,
   submitRequirementText,
@@ -21,6 +23,7 @@ import {
 } from '../api';
 import type {
   AgentRunItem,
+  ApprovalRequestItem,
   ArtifactItem,
   EventItem,
   ProjectMetrics,
@@ -74,6 +77,7 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
   const lastEventIdRef = useRef(0);
   const [stageCheck, setStageCheck] = useState<StageCheck | null>(null);
   const [metrics, setMetrics] = useState<ProjectMetrics | null>(null);
+  const [approvals, setApprovals] = useState<ApprovalRequestItem[]>([]);
   const [actionMsg, setActionMsg] = useState('');
   const [driving, setDriving] = useState(false);
 
@@ -122,6 +126,25 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
     fetchProjectMetrics(projectId)
       .then(setMetrics)
       .catch(() => setMetrics(null));
+    fetchPendingApprovals(projectId)
+      .then(setApprovals)
+      .catch(() => setApprovals([]));
+  };
+
+  const onResolveApproval = async (
+    approvalId: string,
+    decision: 'accept' | 'acceptForSession' | 'decline',
+  ) => {
+    setError('');
+    try {
+      await resolveApproval(approvalId, decision);
+      setActionMsg(
+        decision === 'decline' ? '已拒绝该高风险操作' : '已批准，Codex 继续执行',
+      );
+      load();
+    } catch (e) {
+      setError(String(e));
+    }
   };
 
   useEffect(() => {
@@ -249,6 +272,11 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
         setLiveEvents((prev) =>
           prev.some((x) => x.id === item.id) ? prev : [item, ...prev].slice(0, 50),
         );
+        if (item.event_type === 'approval.required' || item.event_type === 'approval.resolved') {
+          fetchPendingApprovals(projectId)
+            .then(setApprovals)
+            .catch(() => {});
+        }
       } catch {
         /* 忽略非 JSON 消息 */
       }
@@ -391,6 +419,46 @@ export default function ProjectDashboard({ projectId }: { projectId: number }) {
         <span>工作区 <span className="mono">{project.project_path ?? '—'}</span></span>
       </div>
       {error && <div className="error">{error}</div>}
+
+      {approvals.length > 0 && (
+        <section className="panel approval-banner">
+          <div className="panel-header">
+            <h3>待人工审批的高风险操作（{approvals.length}）</h3>
+          </div>
+          <div className="approval-list">
+            {approvals.map((a) => (
+              <div key={a.approval_id} className="approval-item">
+                <div className="approval-info">
+                  <div className="mono">
+                    <strong>{a.method}</strong> · 任务 #{a.task_id} · Run #{a.run_id}
+                  </div>
+                  <pre className="run-log-details">{JSON.stringify(a.params, null, 2)}</pre>
+                </div>
+                <div className="approval-actions">
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onResolveApproval(a.approval_id, 'accept')}
+                  >
+                    批准本次
+                  </button>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onResolveApproval(a.approval_id, 'acceptForSession')}
+                  >
+                    本会话自动批准
+                  </button>
+                  <button
+                    className="btn btn-danger btn-sm"
+                    onClick={() => onResolveApproval(a.approval_id, 'decline')}
+                  >
+                    拒绝
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="panel">
         <div className="panel-header">

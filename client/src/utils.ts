@@ -141,6 +141,8 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   'task.merge_conflict': '合并冲突',
   'recovery.resumed': '断点恢复',
   'delivery.packaged': '交付包生成',
+  'approval.required': '待人工审批',
+  'approval.resolved': '审批完成',
   'agent.started': 'Agent 启动',
   'agent.completed': 'Agent 完成',
   'agent.failed': 'Agent 失败',
@@ -177,9 +179,9 @@ export function eventTypeLabel(type: string): string {
 
 /** 执行器类型 → 中文显示 */
 export const EXECUTOR_LABELS: Record<string, string> = {
-  cli: 'Codex CLI',
-  sdk: 'Codex SDK',
-  mock: 'Mock 执行器',
+  app_server: 'Codex App Server',
+  'mock-demo': 'Mock 闭环演练',
+  mock: 'Mock 测试替身',
 };
 
 export function executorLabel(e: string): string {
